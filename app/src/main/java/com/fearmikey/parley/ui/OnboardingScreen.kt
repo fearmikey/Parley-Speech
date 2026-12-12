@@ -1,6 +1,8 @@
 package com.fearmikey.parley.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -173,15 +179,43 @@ private fun Everywhere() {
     StepCard(R.drawable.ic_keyboard, R.string.row_ime, R.string.row_ime_desc, on = ime, action = R.string.open_settings) {
         SystemStatus.openKeyboardSettings(ctx)
     }
+    // Android has no settings screen for the default recognizer on most phones (its "voice input"
+    // shortcut opens the digital assistant picker, which only lists assistant apps), so explain
+    // the one-time adb command instead of sending people to the wrong screen.
+    var showHow by rememberSaveable { mutableStateOf(false) }
     StepCard(R.drawable.ic_record_voice, R.string.row_voice_input, R.string.row_voice_input_desc, on = rec,
-        action = R.string.open_settings, optional = true) {
-        SystemStatus.openVoiceInputSettings(ctx)
+        action = if (showHow) R.string.hide else R.string.show_how, optional = true,
+        extra = if (showHow && rec != true) { { AdbHelp(SystemStatus.recognizerAdbCommand(ctx)) } } else null,
+    ) { showHow = !showHow }
+}
+
+@Composable
+private fun AdbHelp(command: String) {
+    val ctx = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.voice_input_adb_intro), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer {
+            Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)).padding(10.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = {
+                ctx.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("adb", command))
+            }) { Text(stringResource(R.string.copy_command)) }
+        }
+        Hint(stringResource(R.string.voice_input_adb_note))
     }
 }
 
 /** One thing to turn on: icon, title + status, description, and a button while it's off. */
 @Composable
-fun StepCard(icon: Int, title: Int, desc: Int, on: Boolean?, action: Int, optional: Boolean = false, onAction: () -> Unit) {
+fun StepCard(
+    icon: Int, title: Int, desc: Int, on: Boolean?, action: Int, optional: Boolean = false,
+    extra: (@Composable () -> Unit)? = null, onAction: () -> Unit,
+) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (on == true) 16.dp else 4.dp), verticalAlignment = Alignment.Top) {
             IconBadge(icon)
@@ -199,6 +233,7 @@ fun StepCard(icon: Int, title: Int, desc: Int, on: Boolean?, action: Int, option
                 }
                 Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (on == null) Hint(stringResource(R.string.status_unknown))
+                extra?.invoke()
                 if (on != true) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = onAction) { Text(stringResource(action)) }

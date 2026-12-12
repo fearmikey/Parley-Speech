@@ -40,8 +40,10 @@ object SystemStatus {
 
     fun openTtsSettings(ctx: Context) = open(ctx, Intent("com.android.settings.TTS_SETTINGS"))
     fun openKeyboardSettings(ctx: Context) = open(ctx, Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-    fun openVoiceInputSettings(ctx: Context) =
-        open(ctx, Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    /** One-time command that makes Parley the system speech recognizer (no settings screen for it). */
+    fun recognizerAdbCommand(ctx: Context): String =
+        "adb shell settings put secure voice_recognition_service " +
+            ctx.packageName + "/" + com.fearmikey.parley.stt.ParleyRecognitionService::class.java.name
 
     private fun open(ctx: Context, vararg intents: Intent) {
         for (i in intents) {

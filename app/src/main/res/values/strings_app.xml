@@ -89,8 +89,12 @@
     <string name="row_tts_desc">Under Preferred engine, pick Parley. Maps, readers and TalkBack then speak with your voice.</string>
     <string name="row_ime">Voice typing keyboard</string>
     <string name="row_ime_desc">Turn on Parley voice typing. Switch to it with your keyboard\'s mic key or keyboard button.</string>
-    <string name="row_voice_input">Default voice input</string>
-    <string name="row_voice_input_desc">Pick Parley as the voice input app for assistants and search.</string>
+    <string name="row_voice_input">System voice input</string>
+    <string name="row_voice_input_desc">Apps that use Android\'s built-in speech recognizer would use Parley. Voice typing works without this.</string>
+    <string name="voice_input_adb_intro">Most phones have no setting for this. From a computer with USB debugging on, run this once:</string>
+    <string name="voice_input_adb_note">Choosing a digital assistant app later may switch it back.</string>
+    <string name="show_how">Show how</string>
+    <string name="copy_command">Copy command</string>
 
     <!-- Voice input sheet, voice keyboard and errors -->
     <string name="tap_to_speak">Tap the mic to speak</string>

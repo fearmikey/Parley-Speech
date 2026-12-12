@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
   Android's settings, with live On/Off status. It can be opened again from the home screen.
 - Home screen with the server, voice, speed, a test sentence, the phrase cache and a microphone test;
   a banner shows when setup isn't finished.
+- System voice input step explains the one-time adb command (most phones have no setting for the
+  default speech recognizer) instead of opening the digital assistant picker.
 - Voice picker grouped by language, with friendly names and a play button to hear each voice.
 - Open WebUI: when Open WebUI can't list its server's voices, Parley detects a Kokoro server and offers
   its 54 voices instead of Open WebUI's stand-in list, which all sounded the same or failed.

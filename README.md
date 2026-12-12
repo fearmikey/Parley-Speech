@@ -34,8 +34,9 @@ with Kokoro voices and faster-whisper), not to Google.
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/Systran/faster-distil-whisper-small.en
    ```
 2. Open Parley. The setup guide walks you through connecting the server, allowing the microphone and
-   turning Parley on in Android's settings (text-to-speech engine, voice typing keyboard and, optionally,
-   default voice input).
+   turning Parley on in Android's settings (text-to-speech engine and voice typing keyboard).
+   Making Parley the system speech recognizer is optional; most phones have no setting for it, so run
+   once from a computer: `adb shell settings put secure voice_recognition_service com.fearmikey.parley/com.fearmikey.parley.stt.ParleyRecognitionService`
 3. On the home screen, pick a voice (tap play to hear each one), try a sentence and test the microphone.
 
 **Open WebUI note:** Open WebUI doesn't send its API key when it lists voices, so with a Speaches server
