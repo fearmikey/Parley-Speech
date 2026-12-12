@@ -1,4 +1,4 @@
-Parley is a free and open-source replacement for Google's speech services. It adds a system text-to-speech engine, a speech recognizer and a voice typing keyboard that use a speech server you run yourself (for example Speaches with Kokoro voices and Whisper), instead of Google's cloud.
+Parley Speech is a free and open-source replacement for Google's speech services. It adds a system text-to-speech engine, a speech recognizer and a voice typing keyboard that use a speech server you run yourself (for example Speaches with Kokoro voices and Whisper), instead of Google's cloud.
 
 <b>Features</b>
 <ul>
@@ -11,6 +11,6 @@ Parley is a free and open-source replacement for Google's speech services. It ad
 </ul>
 
 <b>Privacy</b>
-Parley sends text and audio only to the server you set. No Google, no analytics, no other cloud.
+Parley Speech sends text and audio only to the server you set. No Google, no analytics, no other cloud.
 
-You need a speech server (self-hosted) for Parley to work.
+You need a speech server (self-hosted) for Parley Speech to work.

@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Parley"
+rootProject.name = "Parley-Speech"
 include(":app")

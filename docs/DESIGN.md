@@ -1,4 +1,4 @@
-# Parley: design and implementation plan
+# Parley Speech: design and implementation plan
 
 Status: phase 1 built (0.1.0, unreleased). Owner: Mike (fearmikey).
 
@@ -108,11 +108,11 @@ but no streaming.
 - Assistant entry point (VoiceInteractionService) if there's demand
 
 ### Release
-- Repo `fearmikey/Parley` (private until the first release), GPL-3.0-or-later, F-Droid with
+- Repo `fearmikey/Parley-Speech` (private until the first release), GPL-3.0-or-later, F-Droid with
   reproducible builds (`scripts/build-release.sh`), fastlane metadata in the repo.
 
 ## Open questions for the owner
-1. ~~Name~~: decided, "Parley" (free on F-Droid and IzzyOnDroid; other Play Store apps use the name).
-2. Repo: create `fearmikey/Parley` as private now, public at the first release (like Garage-Server)?
+1. ~~Name~~: decided, "Parley Speech" (repo and APKs `Parley-Speech`; "Parley" alone is free on F-Droid and IzzyOnDroid but used by several Play Store apps, including two meeting transcribers).
+2. Repo: create `fearmikey/Parley-Speech` as private now, public at the first release (like Garage-Server)?
 3. Phase 2 order: offline fallback engine first (recommended: navigation must never go silent), or
    live partial results first?

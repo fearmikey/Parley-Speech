@@ -17,11 +17,11 @@
 #   KEY_ALIAS='alias'         # optional
 # Without the file, pass the keystore as the 2nd argument and type the passwords when asked.
 #
-# Output: dist/<tag>/Parley-<versionName>.apk (matches the F-Droid recipe's binary URL);
+# Output: dist/<tag>/Parley-Speech-<versionName>.apk (matches the F-Droid recipe's binary URL);
 #         set RELEASE_OUT=<dir> to write somewhere else.
 set -euo pipefail
 
-APP_NAME='Parley'
+APP_NAME='Parley-Speech'
 APP_SLUG='parley'
 ABIS=()   # () = one universal APK; per-ABI builds: (armeabi-v7a arm64-v8a x86 x86_64)
 

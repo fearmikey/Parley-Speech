@@ -1,7 +1,7 @@
-# Parley
+# Parley Speech
 
 A free and open-source replacement for Google's speech services on Android, powered by **your own
-speech server**. Parley adds a system text-to-speech engine, a system speech recognizer and a voice
+speech server**. Parley Speech adds a system text-to-speech engine, a system speech recognizer and a voice
 typing keyboard that send their work to a server you run (for example [Speaches](https://speaches.ai)
 with Kokoro voices and faster-whisper), not to Google.
 
@@ -18,7 +18,7 @@ with Kokoro voices and faster-whisper), not to Google.
   between sentences, adds spaces and capitalization, and has space, delete, enter and a key to switch
   back to your normal keyboard.
 - **System speech recognizer and voice input**: apps that use Android's SpeechRecognizer or the
-  "Speak now" voice input intent use Parley.
+  "Speak now" voice input intent use Parley Speech.
 - **Three server types**: Speaches (recommended), Open WebUI's audio API (use your Open WebUI API key;
   the admin picks the models) or any OpenAI-compatible speech API.
 - **Private by design**: no Google, no analytics, no other cloud. Text and audio go only to the server
@@ -33,14 +33,14 @@ with Kokoro voices and faster-whisper), not to Google.
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/speaches-ai/Kokoro-82M-v1.0-ONNX
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/Systran/faster-distil-whisper-small.en
    ```
-2. Open Parley. The setup guide walks you through connecting the server, allowing the microphone and
-   turning Parley on in Android's settings (text-to-speech engine and voice typing keyboard).
-   Making Parley the system speech recognizer is optional; most phones have no setting for it, so run
+2. Open Parley Speech. The setup guide walks you through connecting the server, allowing the microphone and
+   turning Parley Speech on in Android's settings (text-to-speech engine and voice typing keyboard).
+   Making Parley Speech the system speech recognizer is optional; most phones have no setting for it, so run
    once from a computer: `adb shell settings put secure voice_recognition_service com.fearmikey.parley/com.fearmikey.parley.stt.ParleyRecognitionService`
 3. On the home screen, pick a voice (tap play to hear each one), try a sentence and test the microphone.
 
 **Open WebUI note:** Open WebUI doesn't send its API key when it lists voices, so with a Speaches server
-that has `API_KEY` set it only offers stand-in OpenAI voice names. Parley detects a Kokoro server behind it
+that has `API_KEY` set it only offers stand-in OpenAI voice names. Parley Speech detects a Kokoro server behind it
 and shows the real Kokoro voices. To have Open WebUI list the voices itself, let it reach Speaches without
 a key (for example on a private network between the two).
 
