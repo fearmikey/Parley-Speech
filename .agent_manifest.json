@@ -1,0 +1,165 @@
+{
+  "manifest_meta": {
+    "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
+    "last_updated": "2026-12-11",
+    "app_version": "0.1.0 (versionCode 1, unreleased)"
+  },
+  "project": {
+    "name": "Parley",
+    "identifier_name": "Parley (repo, rootProject.name, APK file prefix)",
+    "package_name": "com.fearmikey.parley",
+    "license": "GPL-3.0-or-later (LICENSE at repo root). Dependencies must be GPLv3-compatible.",
+    "distribution_goal": "F-Droid. No Google Play Services, no proprietary/telemetry libraries, no prebuilt binaries checked into the repo.",
+    "purpose": "Open-source replacement for Google's speech services: system TTS engine, system speech recognizer, voice input sheet and voice typing keyboard, all backed by a self-hosted speech server (Speaches, Open WebUI audio proxy, or any OpenAI-compatible API).",
+    "architecture_pattern": "Android system speech entry points (TextToSpeechService, RecognitionService, RECOGNIZE_SPEECH activity, InputMethodService) over a shared core (SpeechClient, Dictation, VoiceRecorder/Endpointer, TtsCache). Setup UI: single-activity Compose, MVVM. Manual DI via ParleyApp.",
+    "tech_stack": {
+      "language": "Kotlin (AGP 9 built-in Kotlin, Compose compiler plugin 2.5.0)",
+      "ui_framework": "Jetpack Compose, Material 3 (setup screen, voice input sheet); plain Android views in the IME",
+      "persistence": "SharedPreferences 'parley' (AppSettings incl. cached voice/model catalog), excluded from backup/transfer; TTS phrase cache files in cacheDir/tts-cache",
+      "async": "Coroutines in the ViewModel; blocking I/O on service worker threads (TTS synthesis thread, single-thread executor in the recognizer, plain threads in the sheet/IME)",
+      "networking": "HttpURLConnection, org.json; cleartext + user CAs allowed by network_security_config",
+      "audio": "AudioRecord 16 kHz mono (VOICE_RECOGNITION source, NoiseSuppressor when available); MediaCodec decoding for MP3/other replies",
+      "build": "AGP 9.5.3, compileSdk 37.1, minSdk 26, targetSdk 37, Java 17, Gradle 9.6.0"
+    }
+  },
+  "data_flow_pattern": {
+    "description": "TTS: app -> Android TTS framework -> ParleyTtsService.onSynthesizeText -> (TtsCache hit -> play) else SpeechClient.synthesize -> Speaches/OpenAI raw PCM streamed into SynthesisCallback, or Open WebUI MP3 -> AudioDecoder -> callback; short phrases saved to TtsCache. STT: recognizer service / voice sheet / IME -> Dictation.run -> VoiceRecorder (Endpointer decides end of speech) -> WAV -> SpeechClient.transcribe -> text -> results bundle / activity result / InputConnection.commitText (TextJoin spacing). Setup: SetupScreen -> SetupViewModel -> SettingsStore; Connect calls SpeechClient.catalog() and stores voices/models for offline use by the TTS engine.",
+    "layers": {
+      "ui": "app/src/main/java/com/fearmikey/parley/ui/",
+      "data": "app/src/main/java/com/fearmikey/parley/data/",
+      "network": "app/src/main/java/com/fearmikey/parley/net/",
+      "audio": "app/src/main/java/com/fearmikey/parley/audio/",
+      "tts": "app/src/main/java/com/fearmikey/parley/tts/",
+      "stt": "app/src/main/java/com/fearmikey/parley/stt/",
+      "ime": "app/src/main/java/com/fearmikey/parley/ime/"
+    }
+  },
+  "core_entry_points": {
+    "application": "app/src/main/java/com/fearmikey/parley/ParleyApp.kt (SettingsStore, TtsCache 64 MB; context.parley extension; client() helper)",
+    "main_activity": "app/src/main/java/com/fearmikey/parley/ui/MainActivity.kt (Compose host for SetupScreen; also the settings activity of the TTS engine, recognizer and IME, and CONFIGURE_ENGINE target)",
+    "android_manifest": "app/src/main/AndroidManifest.xml (TTS_SERVICE service + xml/tts_engine, RecognitionService + xml/recognition_service, RECOGNIZE_SPEECH/WEB_SEARCH activity, InputMethod service + xml/method with a voice subtype, TtsDataActivity for CHECK_TTS_DATA/GET_SAMPLE_TEXT/INSTALL_TTS_DATA)",
+    "build_files": [
+      "app/build.gradle.kts",
+      "gradle/libs.versions.toml",
+      "settings.gradle.kts",
+      "build.gradle.kts",
+      "gradle.properties",
+      "app/proguard-rules.pro",
+      "scripts/build-release.sh"
+    ],
+    "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt (no changelogs/images yet)",
+    "docs": "docs/DESIGN.md (framework, server dialect table, decisions, phased plan, open questions), README.md, CHANGELOG.md"
+  },
+  "feature_map": {
+    "server_connection": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/net/ServerConfig.kt",
+        "app/src/main/java/com/fearmikey/parley/net/Parsers.kt",
+        "app/src/main/java/com/fearmikey/parley/net/Multipart.kt",
+        "app/src/main/java/com/fearmikey/parley/net/SpeechClient.kt"
+      ],
+      "notes": "ServerMode SPEACHES/OPEN_WEBUI/OPENAI. Endpoints.root strips trailing / and /v1 (or /api, /api/v1 for Open WebUI) and adds http:// when missing. synthesize(): Speaches pcm+sample_rate 24000 (streams), OPENAI pcm (24 kHz per spec, no Speaches-only fields), Open WebUI JSON without format (admin model, MP3 back). Reply type chosen by Content-Type (audio/pcm or empty -> Pcm, else Encoded). transcribe(): multipart WAV + model + response_format=json (not for Open WebUI) + language. catalog(): Speaches /v1/audio/models (models with voices) + /v1/models?task=automatic-speech-recognition; Open WebUI /api/v1/audio/voices (+models); OPENAI /v1/models filtered by name. Errors -> ServerException with server detail. Request bodies use fixed-length streaming (chunked bodies broke a simple server in testing)."
+    },
+    "settings": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/data/Settings.kt"
+      ],
+      "notes": "AppSettings: server (mode, baseUrl, apiKey), ttsModel, ttsVoice, speed (0.5-2.0 multiplier), sttModel, sttLanguage ('' = auto), cacheEnabled, voices/ttsModels/sttModels (catalog from last Connect, JSON in prefs). SettingsStore caches in memory; update() writes all keys."
+    },
+    "tts_engine": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/tts/ParleyTtsService.kt",
+        "app/src/main/java/com/fearmikey/parley/tts/TtsDataActivity.kt",
+        "app/src/main/java/com/fearmikey/parley/tts/VoiceLocales.kt",
+        "app/src/main/res/xml/tts_engine.xml"
+      ],
+      "notes": "Voices = catalog voices (placeholder 'default' voice before the first Connect), each Voice requiresNetwork, QUALITY_VERY_HIGH. Locale from server language tag, Piper name (en_US-...) or Kokoro prefix (a/b/e/f/h/i/j/p/z). Voice choice: request.voiceName, else VoiceLocales.pick (preferred voice if it speaks the language, then language+country, then language). Voice's own model wins over settings.ttsModel. Speed = user speed x speechRate/100, clamped 0.5-2.0. PCM streamed in maxBufferSize chunks with odd-byte carry; onStop closes the HTTP stream. Errors map to ERROR_NETWORK(_TIMEOUT)/SERVICE/SYNTHESIS/NOT_INSTALLED_YET. Pitch ignored."
+    },
+    "tts_cache": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/tts/TtsCache.kt"
+      ],
+      "notes": "SHA-256(model, voice, speed 2dp, trimmed text) -> <key>.pcm (magic PRLY, sample rate, PCM). Texts <= 300 chars only; utterances > 4 MB PCM not cached; LRU by lastModified, trimmed to 64 MB. Clear + size shown on the setup screen."
+    },
+    "dictation_core": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/stt/Dictation.kt",
+        "app/src/main/java/com/fearmikey/parley/audio/VoiceRecorder.kt",
+        "app/src/main/java/com/fearmikey/parley/audio/Endpointer.kt",
+        "app/src/main/java/com/fearmikey/parley/audio/Wav.kt",
+        "app/src/main/java/com/fearmikey/parley/audio/AudioDecoder.kt"
+      ],
+      "notes": "Dictation.run: checks config + RECORD_AUDIO, records (Endpointer: 300 ms noise calibration, speech = floor+9 dB and >= 38 dB for 90 ms, end after silenceMs, no-speech timeout 8 s, max duration), uploads WAV, filters Whisper silence hallucinations. Outcomes Text/NoSpeech/Cancelled/Failed(NOT_CONFIGURED, NO_PERMISSION, AUDIO, NETWORK, SERVER). stop() keeps audio (manual stop after 0.5 s counts as speech), cancel() discards. AudioDecoder parses 16-bit WAV directly, else MediaExtractor/MediaCodec; downmixes to mono."
+    },
+    "speech_recognizer": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/stt/ParleyRecognitionService.kt",
+        "app/src/main/res/xml/recognition_service.xml"
+      ],
+      "notes": "One Dictation per onStartListening on a single-thread executor; EXTRA_LANGUAGE -> Whisper code; EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS honored (300-10000 ms). Callbacks readyForSpeech, beginningOfSpeech, rmsChanged (-2..10), endOfSpeech, results (one hypothesis, confidence 0.9). No partial results. Error mapping to SpeechRecognizer.ERROR_*; client callbacks wrapped in safe{}."
+    },
+    "voice_input_sheet": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/stt/VoiceInputActivity.kt"
+      ],
+      "notes": "RECOGNIZE_SPEECH / WEB_SEARCH. Translucent Compose bottom sheet; asks for RECORD_AUDIO itself; starts listening at once; mic tap stops early or retries; returns EXTRA_RESULTS + EXTRA_CONFIDENCE_SCORES. Tap outside / Cancel / onStop cancels."
+    },
+    "voice_keyboard": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/ime/VoiceImeService.kt",
+        "app/src/main/java/com/fearmikey/parley/ime/TextJoin.kt",
+        "app/src/main/res/xml/method.xml"
+      ],
+      "notes": "Programmatic views (colors ime_* with night variants). Auto-starts listening in onStartInputView, continuous: after each utterance commits text it listens again until mic tap or input finishes. Keys (rounded TextViews, labels ABC / Space / ⌫ / ⏎ with spoken content descriptions): ABC = switchToPreviousInputMethod, else IME picker; Delete repeats while held; Enter = editor action or KEYCODE_ENTER. Root view pads for the navigation-bar inset (edge-to-edge IME window on Android 15+). TextJoin adds a leading space and lowercases a mid-sentence first word (keeps I/acronyms). Without mic permission the status line opens MainActivity."
+    },
+    "setup_screen": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/ui/SetupScreen.kt",
+        "app/src/main/java/com/fearmikey/parley/ui/SetupViewModel.kt",
+        "app/src/main/java/com/fearmikey/parley/ui/theme/Theme.kt"
+      ],
+      "notes": "Sections: Speech server (mode segmented buttons, URL, API key, Connect -> catalog (summary omits transcription models when the server lists none, e.g. Open WebUI), picks af_heart or first voice and matching models), Text-to-speech (model picker hidden for Open WebUI, voice picker sorted by locale, speed slider 0.05 steps, test sentence spoken through Parley's own engine via TextToSpeech(ctx, l, packageName), cache switch/size/clear), Speech-to-text (model picker, language picker, mic test showing the text, audio length and transcription time), Use Parley everywhere (local network on API 37+, mic, preferred TTS engine via Settings.Secure.TTS_DEFAULT_SYNTH, IME enabled via InputMethodManager, default recognizer via hidden voice_recognition_service when readable; buttons open the matching Settings page). Connect requests ACCESS_LOCAL_NETWORK first on API 37+. Dynamic color on Android 12+, teal brand palette otherwise."
+    },
+    "resources": {
+      "files": [
+        "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values/strings_common.xml",
+        "app/src/main/res/values/strings_app.xml",
+        "app/src/main/res/values/themes.xml",
+        "app/src/main/res/values-night/themes.xml",
+        "app/src/main/res/values/colors.xml",
+        "app/src/main/res/values-night/colors.xml",
+        "app/src/main/res/xml/network_security_config.xml",
+        "app/src/main/res/xml/backup_rules.xml",
+        "app/src/main/res/xml/data_extraction_rules.xml",
+        "app/src/main/res/drawable/ic_launcher_foreground.xml",
+        "app/src/main/res/drawable/ic_mic.xml",
+        "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+        "app/src/main/res/mipmap-anydpi/ic_launcher_round.xml"
+      ],
+      "notes": "Themes: Theme.Parley, Theme.Parley.Translucent (voice sheet), Theme.Parley.Invisible (TTS data checks). Icon: white speech bubble with teal sound bars on #0F5C5C (placeholder design)."
+    }
+  },
+  "tests": {
+    "unit": [
+      "app/src/test/java/com/fearmikey/parley/net/EndpointsTest.kt",
+      "app/src/test/java/com/fearmikey/parley/net/ParsersTest.kt",
+      "app/src/test/java/com/fearmikey/parley/audio/WavTest.kt",
+      "app/src/test/java/com/fearmikey/parley/audio/EndpointerTest.kt",
+      "app/src/test/java/com/fearmikey/parley/tts/VoiceLocalesTest.kt",
+      "app/src/test/java/com/fearmikey/parley/tts/TtsCacheTest.kt",
+      "app/src/test/java/com/fearmikey/parley/ime/TextJoinTest.kt",
+      "app/src/test/java/com/fearmikey/parley/stt/DictationTest.kt"
+    ]
+  },
+  "known_gaps_and_stubs": [
+    "Not tested on a physical phone yet; emulator-tested against a local Speaches server only.",
+    "No partial (live) recognition results: server APIs transcribe whole recordings (phase 3: Speaches realtime API).",
+    "No offline fallback when the server is unreachable and the phrase isn't cached: the engine reports a network error (phase 2: hand off to another installed engine).",
+    "Open WebUI mode: no streaming (whole MP3 per utterance), models chosen by the Open WebUI admin; STT upload must be an allowed content type there (audio/wav).",
+    "Pitch is ignored (server APIs have no pitch parameter).",
+    "Default-recognizer status can't be read on newer Android (hidden setting): shown as 'Check'.",
+    "Release signing key not created yet; AllowedAPKSigningKeys fingerprint to be recorded at the first release.",
+    "Launcher icon is a placeholder design."
+  ]
+}

@@ -1,0 +1,8 @@
+<resources>
+    <color name="window_background">#FF101417</color>
+    <color name="ime_background">#FF1B1F24</color>
+    <color name="ime_surface">#FF2A3037</color>
+    <color name="ime_text">#FFE6E9ED</color>
+    <color name="ime_accent">#FF4FC3C3</color>
+    <color name="ime_listening">#FFFF6B6B</color>
+</resources>

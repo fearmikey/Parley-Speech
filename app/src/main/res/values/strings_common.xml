@@ -1,0 +1,12 @@
+<resources>
+    <!-- Shared action and status labels -->
+    <string name="cancel">Cancel</string>
+    <string name="stop">Stop</string>
+    <string name="grant">Allow</string>
+    <string name="open_settings">Open settings</string>
+    <string name="clear_cache">Clear</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="status_unknown">Check</string>
+    <string name="speak">Speak</string>
+</resources>

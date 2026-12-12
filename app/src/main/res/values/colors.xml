@@ -1,0 +1,9 @@
+<resources>
+    <color name="window_background">#FFF7F9FC</color>
+    <color name="ic_launcher_background">#FF0F5C5C</color>
+    <color name="ime_background">#FFECEFF3</color>
+    <color name="ime_surface">#FFFFFFFF</color>
+    <color name="ime_text">#FF1B1F24</color>
+    <color name="ime_accent">#FF0F7B7B</color>
+    <color name="ime_listening">#FFD84343</color>
+</resources>

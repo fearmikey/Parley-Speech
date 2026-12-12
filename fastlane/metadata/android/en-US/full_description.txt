@@ -1,0 +1,16 @@
+Parley is a free and open-source replacement for Google's speech services. It adds a system text-to-speech engine, a speech recognizer and a voice typing keyboard that use a speech server you run yourself (for example Speaches with Kokoro voices and Whisper), instead of Google's cloud.
+
+<b>Features</b>
+<ul>
+<li>System text-to-speech engine for maps, readers, TalkBack and any app that speaks</li>
+<li>High-quality voices from your server, streamed while they're generated</li>
+<li>Phrase cache: repeated navigation prompts play instantly, even offline</li>
+<li>Voice typing keyboard for texting, with automatic spacing and capitalization</li>
+<li>System speech recognizer and "Speak now" voice input for other apps</li>
+<li>Works with Speaches, Open WebUI or any OpenAI-compatible speech API</li>
+</ul>
+
+<b>Privacy</b>
+Parley sends text and audio only to the server you set. No Google, no analytics, no other cloud.
+
+You need a speech server (self-hosted) for Parley to work.

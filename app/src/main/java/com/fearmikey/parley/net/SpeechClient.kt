@@ -1,0 +1,140 @@
+package com.fearmikey.parley.net
+
+import org.json.JSONObject
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+class ServerException(val code: Int, message: String) : IOException(message)
+
+/** What came back from a speech request. */
+sealed interface SpeechAudio : AutoCloseable {
+    /** Raw signed 16-bit little-endian mono PCM, streamed while the server generates it. */
+    class Pcm(val sampleRate: Int, val stream: InputStream, private val conn: HttpURLConnection) : SpeechAudio {
+        override fun close() { runCatching { stream.close() }; conn.disconnect() }
+    }
+
+    /** A complete encoded file (WAV, MP3, ...) that must be decoded. */
+    class Encoded(val bytes: ByteArray, val contentType: String) : SpeechAudio {
+        override fun close() {}
+    }
+}
+
+/**
+ * Blocking HTTP client for the three server dialects. Call from a background thread.
+ * Plain HttpURLConnection keeps the app dependency-free.
+ */
+class SpeechClient(private val cfg: ServerConfig) {
+
+    /**
+     * Synthesizes [text]. Speaches gets `response_format=pcm` at [sampleRate] so audio streams;
+     * OpenAI-compatible servers get pcm (24 kHz by the OpenAI spec); Open WebUI returns MP3.
+     */
+    fun synthesize(text: String, model: String, voice: String, speed: Float, sampleRate: Int = 24000): SpeechAudio {
+        val body = JSONObject().put("input", text).put("speed", speed.toDouble())
+        if (voice.isNotEmpty()) body.put("voice", voice)
+        when (cfg.mode) {
+            ServerMode.SPEACHES -> {
+                body.put("model", model).put("response_format", "pcm").put("sample_rate", sampleRate)
+            }
+            ServerMode.OPENAI -> body.put("model", model).put("response_format", "pcm")
+            // Open WebUI replaces the model with the admin's choice and always answers with MP3.
+            ServerMode.OPEN_WEBUI -> if (model.isNotEmpty()) body.put("model", model)
+        }
+        val payload = body.toString().toByteArray(Charsets.UTF_8)
+        val conn = open(Endpoints.speech(cfg), "POST", readTimeoutMs = 60_000)
+        conn.setRequestProperty("Content-Type", "application/json")
+        // Fixed length, not chunked: some proxies and small servers mishandle chunked request bodies.
+        conn.setFixedLengthStreamingMode(payload.size)
+        conn.outputStream.use { it.write(payload) }
+        val code = conn.responseCode
+        if (code !in 200..299) throw failure(conn, code)
+        val type = (conn.contentType ?: "").lowercase()
+        return if (type.startsWith("audio/pcm") || type.startsWith("audio/l16") ||
+            (cfg.mode != ServerMode.OPEN_WEBUI && type.isEmpty())
+        ) {
+            val rate = Regex("rate=(\\d+)").find(type)?.groupValues?.get(1)?.toIntOrNull()
+                ?: if (cfg.mode == ServerMode.SPEACHES) sampleRate else 24000
+            SpeechAudio.Pcm(rate, conn.inputStream, conn)
+        } else {
+            try {
+                SpeechAudio.Encoded(conn.inputStream.use { it.readBytes() }, type)
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    /** Uploads a WAV recording and returns the text. [language] is a Whisper code ("en") or "". */
+    fun transcribe(wav: ByteArray, model: String, language: String): String {
+        val form = Multipart().file("file", "speech.wav", "audio/wav", wav)
+        if (cfg.mode != ServerMode.OPEN_WEBUI) {
+            if (model.isNotEmpty()) form.field("model", model)
+            form.field("response_format", "json")
+        }
+        if (language.isNotEmpty()) form.field("language", language)
+        val bytes = form.build()
+        val conn = open(Endpoints.transcriptions(cfg), "POST", readTimeoutMs = 120_000)
+        conn.setRequestProperty("Content-Type", form.contentType)
+        conn.setFixedLengthStreamingMode(bytes.size)
+        conn.outputStream.use { it.write(bytes) }
+        val code = conn.responseCode
+        if (code !in 200..299) throw failure(conn, code)
+        val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        conn.disconnect()
+        return Parsers.transcriptionText(body)
+    }
+
+    data class Catalog(val ttsModels: List<String>, val voices: List<TtsVoiceInfo>, val sttModels: List<String>)
+
+    /** Lists what the server offers. Throws if the server can't be reached or rejects the key. */
+    fun catalog(): Catalog = when (cfg.mode) {
+        ServerMode.SPEACHES -> {
+            val (models, voices) = Parsers.speachesAudioModels(get(Endpoints.audioModels(cfg)))
+            val stt = runCatching { Parsers.modelIds(get(Endpoints.models(cfg, "automatic-speech-recognition"))) }
+                .getOrDefault(emptyList())
+            Catalog(models, voices, stt)
+        }
+        ServerMode.OPEN_WEBUI -> {
+            // Both need a valid key; the voices call proves the server and key work.
+            val voices = Parsers.voiceList(get(Endpoints.voices(cfg)))
+            val models = runCatching { Parsers.modelIds(get(Endpoints.audioModels(cfg))) }.getOrDefault(emptyList())
+            Catalog(models, voices, emptyList())
+        }
+        ServerMode.OPENAI -> {
+            val all = Parsers.modelIds(get(Endpoints.models(cfg)))
+            val voices = runCatching { Parsers.voiceList(get(Endpoints.voices(cfg))) }.getOrDefault(emptyList())
+            val stt = all.filter { it.contains("whisper", true) || it.contains("transcribe", true) || it.contains("stt", true) }
+            val tts = all.filter { it.contains("tts", true) || it.contains("kokoro", true) || it.contains("piper", true) }
+            Catalog(tts.ifEmpty { all }, voices, stt.ifEmpty { all })
+        }
+    }
+
+    private fun get(url: String): String {
+        val conn = open(url, "GET", readTimeoutMs = 20_000)
+        val code = conn.responseCode
+        if (code !in 200..299) throw failure(conn, code)
+        return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }.also { conn.disconnect() }
+    }
+
+    private fun open(url: String, method: String, readTimeoutMs: Int): HttpURLConnection {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.requestMethod = method
+        conn.connectTimeout = 8_000
+        conn.readTimeout = readTimeoutMs
+        conn.doInput = true
+        if (method == "POST") conn.doOutput = true
+        conn.setRequestProperty("Accept", "*/*")
+        conn.setRequestProperty("User-Agent", "Parley")
+        if (cfg.apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${cfg.apiKey.trim()}")
+        return conn
+    }
+
+    private fun failure(conn: HttpURLConnection, code: Int): ServerException {
+        val body = runCatching { conn.errorStream?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+        conn.disconnect()
+        val msg = Parsers.errorMessage(body) ?: conn.responseMessage ?: "HTTP $code"
+        return ServerException(code, "HTTP $code: $msg")
+    }
+}

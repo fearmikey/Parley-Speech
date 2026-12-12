@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A voice-only input method. imeSubtypeMode="voice" lets other keyboards' voice keys find it. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.fearmikey.parley.ui.MainActivity"
+    android:supportsSwitchingToNextInputMethod="true">
+    <subtype
+        android:imeSubtypeMode="voice"
+        android:isAuxiliary="false"
+        android:label="@string/ime_label"
+        android:overridesImplicitlyEnabledSubtype="true" />
+</input-method>

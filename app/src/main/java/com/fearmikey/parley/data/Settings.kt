@@ -1,0 +1,108 @@
+package com.fearmikey.parley.data
+
+import android.content.Context
+import androidx.core.content.edit
+import com.fearmikey.parley.net.ServerConfig
+import com.fearmikey.parley.net.ServerMode
+import com.fearmikey.parley.net.TtsVoiceInfo
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class AppSettings(
+    val server: ServerConfig = ServerConfig(),
+    val ttsModel: String = "",
+    val ttsVoice: String = "",
+    /** User speed multiplier; apps' own speech rate is applied on top. */
+    val speed: Float = 1.0f,
+    val sttModel: String = "",
+    /** Whisper language code ("en"), or "" to let the server detect it. */
+    val sttLanguage: String = "",
+    val cacheEnabled: Boolean = true,
+    /** Voices and models from the last successful "Connect" (used offline by the TTS engine). */
+    val voices: List<TtsVoiceInfo> = emptyList(),
+    val ttsModels: List<String> = emptyList(),
+    val sttModels: List<String> = emptyList(),
+) {
+    val isConfigured: Boolean get() = server.baseUrl.isNotBlank()
+}
+
+/** SharedPreferences `parley` (excluded from backup: it holds the API key). */
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("parley", Context.MODE_PRIVATE)
+
+    @Volatile private var cached: AppSettings? = null
+
+    fun load(): AppSettings = cached ?: read().also { cached = it }
+
+    private fun read(): AppSettings = AppSettings(
+        server = ServerConfig(
+            mode = ServerMode.fromKey(prefs.getString(K_MODE, null)),
+            baseUrl = prefs.getString(K_URL, "") ?: "",
+            apiKey = prefs.getString(K_KEY, "") ?: "",
+        ),
+        ttsModel = prefs.getString(K_TTS_MODEL, "") ?: "",
+        ttsVoice = prefs.getString(K_TTS_VOICE, "") ?: "",
+        speed = prefs.getFloat(K_SPEED, 1.0f),
+        sttModel = prefs.getString(K_STT_MODEL, "") ?: "",
+        sttLanguage = prefs.getString(K_STT_LANG, "") ?: "",
+        cacheEnabled = prefs.getBoolean(K_CACHE, true),
+        voices = decodeVoices(prefs.getString(K_VOICES, null)),
+        ttsModels = decodeStrings(prefs.getString(K_TTS_MODELS, null)),
+        sttModels = decodeStrings(prefs.getString(K_STT_MODELS, null)),
+    )
+
+    @Synchronized
+    fun update(transform: (AppSettings) -> AppSettings): AppSettings {
+        val next = transform(load())
+        prefs.edit {
+            putString(K_MODE, next.server.mode.key)
+            putString(K_URL, next.server.baseUrl)
+            putString(K_KEY, next.server.apiKey)
+            putString(K_TTS_MODEL, next.ttsModel)
+            putString(K_TTS_VOICE, next.ttsVoice)
+            putFloat(K_SPEED, next.speed)
+            putString(K_STT_MODEL, next.sttModel)
+            putString(K_STT_LANG, next.sttLanguage)
+            putBoolean(K_CACHE, next.cacheEnabled)
+            putString(K_VOICES, encodeVoices(next.voices))
+            putString(K_TTS_MODELS, JSONArray(next.ttsModels).toString())
+            putString(K_STT_MODELS, JSONArray(next.sttModels).toString())
+        }
+        cached = next
+        return next
+    }
+
+    companion object {
+        private const val K_MODE = "server_mode"
+        private const val K_URL = "server_url"
+        private const val K_KEY = "api_key"
+        private const val K_TTS_MODEL = "tts_model"
+        private const val K_TTS_VOICE = "tts_voice"
+        private const val K_SPEED = "speed"
+        private const val K_STT_MODEL = "stt_model"
+        private const val K_STT_LANG = "stt_language"
+        private const val K_CACHE = "tts_cache"
+        private const val K_VOICES = "voices_json"
+        private const val K_TTS_MODELS = "tts_models_json"
+        private const val K_STT_MODELS = "stt_models_json"
+
+        fun encodeVoices(voices: List<TtsVoiceInfo>): String = JSONArray().apply {
+            voices.forEach { v ->
+                put(JSONObject().put("id", v.id).put("name", v.name).put("lang", v.language).put("model", v.model))
+            }
+        }.toString()
+
+        fun decodeVoices(json: String?): List<TtsVoiceInfo> = runCatching {
+            val arr = JSONArray(json ?: return emptyList())
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                TtsVoiceInfo(o.getString("id"), o.optString("name"), o.optString("lang"), o.optString("model"))
+            }
+        }.getOrDefault(emptyList())
+
+        fun decodeStrings(json: String?): List<String> = runCatching {
+            val arr = JSONArray(json ?: return emptyList())
+            (0 until arr.length()).map { arr.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Speech bubble -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36,32h36a8,8 0,0 1,8 8v22a8,8 0,0 1,-8 8H52l-11,9v-9h-5a8,8 0,0 1,-8 -8V40a8,8 0,0 1,8 -8z" />
+    <!-- Sound bars -->
+    <path
+        android:fillColor="#FF0F5C5C"
+        android:pathData="M41,47h4v8h-4zM48,42h4v18h-4zM55,38h4v26h-4zM62,44h4v14h-4zM69,48h4v6h-4z" />
+</vector>
