@@ -1,6 +1,8 @@
 <resources>
     <!-- App, engine and keyboard names (shown in system settings) -->
     <string name="app_name">Parley Speech</string>
+    <!-- Short label under the launcher icon, so it isn't cut off. -->
+    <string name="launcher_name">Parley</string>
     <string name="ime_label">Parley voice typing</string>
     <string name="voice_input_label">Parley voice input</string>
     <string name="tts_sample_text">Hi, this is Parley Speech, a free and open voice for your phone.</string>

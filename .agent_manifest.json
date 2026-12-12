@@ -6,7 +6,7 @@
   },
   "project": {
     "name": "Parley Speech",
-    "identifier_name": "Parley-Speech (GitHub repo, rootProject.name, APK file prefix, APP_NAME in scripts/build-release.sh); package com.fearmikey.parley and Parley* class/theme names unchanged",
+    "identifier_name": "Parley-Speech (GitHub repo, rootProject.name, APK file prefix, APP_NAME in scripts/build-release.sh); package com.fearmikey.parley and Parley* class/theme names unchanged; launcher label is the short 'Parley' (string launcher_name on MainActivity), everything else shows 'Parley Speech'",
     "package_name": "com.fearmikey.parley",
     "license": "GPL-3.0-or-later (LICENSE at repo root). Dependencies must be GPLv3-compatible.",
     "distribution_goal": "F-Droid. No Google Play Services, no proprietary/telemetry libraries, no prebuilt binaries checked into the repo.",
