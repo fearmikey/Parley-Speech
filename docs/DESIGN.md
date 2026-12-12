@@ -112,7 +112,7 @@ but no streaming.
   reproducible builds (`scripts/build-release.sh`), fastlane metadata in the repo.
 
 ## Open questions for the owner
-1. Name: "Parley" (working name). Keep it?
+1. ~~Name~~: decided, "Parley" (free on F-Droid and IzzyOnDroid; other Play Store apps use the name).
 2. Repo: create `fearmikey/Parley` as private now, public at the first release (like Garage-Server)?
 3. Phase 2 order: offline fallback engine first (recommended: navigation must never go silent), or
    live partial results first?
