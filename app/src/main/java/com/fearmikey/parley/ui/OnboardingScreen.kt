@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -180,41 +181,48 @@ private fun Everywhere() {
         SystemStatus.openKeyboardSettings(ctx)
     }
     // Android has no settings screen for the default recognizer on most phones (its "voice input"
-    // shortcut opens the digital assistant picker, which only lists assistant apps), so explain
-    // the one-time adb command instead of sending people to the wrong screen.
-    var showHow by rememberSaveable { mutableStateOf(false) }
+    // shortcut opens the digital assistant picker, which only lists assistant apps), so the card
+    // opens a popup that explains what it's for and gives the one-time adb command.
+    var showInfo by rememberSaveable { mutableStateOf(false) }
     StepCard(R.drawable.ic_record_voice, R.string.row_voice_input, R.string.row_voice_input_desc, on = rec,
-        action = if (showHow) R.string.hide else R.string.show_how, optional = true,
-        extra = if (showHow && rec != true) { { AdbHelp(SystemStatus.recognizerAdbCommand(ctx)) } } else null,
-    ) { showHow = !showHow }
+        action = R.string.learn_more, optional = true) { showInfo = true }
+    if (showInfo) VoiceInputDialog(SystemStatus.recognizerAdbCommand(ctx)) { showInfo = false }
 }
 
 @Composable
-private fun AdbHelp(command: String) {
+private fun VoiceInputDialog(command: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.voice_input_adb_intro), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SelectionContainer {
-            Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)).padding(10.dp))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.voice_input_dialog_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.voice_input_dialog_what))
+                Text(stringResource(R.string.voice_input_dialog_skip), fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.voice_input_adb_intro), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SelectionContainer {
+                    Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)).padding(10.dp))
+                }
+                Hint(stringResource(R.string.voice_input_adb_note))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+        dismissButton = {
             TextButton(onClick = {
-                ctx.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("adb", command))
+                ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", command))
             }) { Text(stringResource(R.string.copy_command)) }
-        }
-        Hint(stringResource(R.string.voice_input_adb_note))
-    }
+        },
+    )
 }
 
 /** One thing to turn on: icon, title + status, description, and a button while it's off. */
 @Composable
 fun StepCard(
     icon: Int, title: Int, desc: Int, on: Boolean?, action: Int, optional: Boolean = false,
-    extra: (@Composable () -> Unit)? = null, onAction: () -> Unit,
+    onAction: () -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (on == true) 16.dp else 4.dp), verticalAlignment = Alignment.Top) {
@@ -233,7 +241,6 @@ fun StepCard(
                 }
                 Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (on == null) Hint(stringResource(R.string.status_unknown))
-                extra?.invoke()
                 if (on != true) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = onAction) { Text(stringResource(action)) }

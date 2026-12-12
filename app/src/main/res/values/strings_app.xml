@@ -90,10 +90,13 @@
     <string name="row_ime">Voice typing keyboard</string>
     <string name="row_ime_desc">Turn on Parley voice typing. Switch to it with your keyboard\'s mic key or keyboard button.</string>
     <string name="row_voice_input">System voice input</string>
-    <string name="row_voice_input_desc">Apps that use Android\'s built-in speech recognizer would use Parley. Voice typing works without this.</string>
+    <string name="row_voice_input_desc">Only for a few apps that use Android\'s built-in speech recognizer.</string>
     <string name="voice_input_adb_intro">Most phones have no setting for this. From a computer with USB debugging on, run this once:</string>
     <string name="voice_input_adb_note">Choosing a digital assistant app later may switch it back.</string>
-    <string name="show_how">Show how</string>
+    <string name="learn_more">Learn more</string>
+    <string name="voice_input_dialog_title">System voice input</string>
+    <string name="voice_input_dialog_what">A few apps listen through Android\'s built-in speech recognizer without showing a voice box, such as some launchers, translators and accessibility tools. This makes those apps use Parley.</string>
+    <string name="voice_input_dialog_skip">You don\'t need it for voice typing, voice buttons in apps or spoken directions.</string>
     <string name="copy_command">Copy command</string>
 
     <!-- Voice input sheet, voice keyboard and errors -->
