@@ -8,11 +8,13 @@ import androidx.lifecycle.viewModelScope
 import com.fearmikey.parley.R
 import com.fearmikey.parley.audio.VoiceRecorder
 import com.fearmikey.parley.data.AppSettings
+import com.fearmikey.parley.net.KnownVoices
 import com.fearmikey.parley.net.ServerMode
 import com.fearmikey.parley.net.SpeechClient
 import com.fearmikey.parley.parley
 import com.fearmikey.parley.stt.Dictation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +27,8 @@ data class SetupUi(
     val connecting: Boolean = false,
     val connectMessage: String? = null,
     val connectOk: Boolean = false,
-    val speaking: Boolean = false,
+    /** Voice id being spoken by a test or preview, or null. */
+    val speakingVoice: String? = null,
     val ttsMessage: String? = null,
     val micPhase: MicPhase = MicPhase.IDLE,
     val micLevel: Float = 0f,
@@ -35,6 +38,7 @@ data class SetupUi(
 
 enum class MicPhase { IDLE, LISTENING, TRANSCRIBING }
 
+/** Shared by every screen of MainActivity (home, setup guide, server, voices). */
 class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private val store = app.parley.settings
     private val cache = app.parley.ttsCache
@@ -42,6 +46,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<SetupUi> = _ui.asStateFlow()
 
     private var tts: TextToSpeech? = null
+    private var pending: Pair<String, String>? = null
     private var dictation: Dictation? = null
 
     init { refreshCacheSize() }
@@ -54,28 +59,34 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(settings = next) }
     }
 
-    fun setMode(mode: ServerMode) = edit { it.copy(server = it.server.copy(mode = mode)) }
+    fun setMode(mode: ServerMode) {
+        edit { it.copy(server = it.server.copy(mode = mode)) }
+        _ui.update { it.copy(connectMessage = null, connectOk = false) }
+    }
     fun setUrl(url: String) = edit { it.copy(server = it.server.copy(baseUrl = url.trim())) }
     fun setKey(key: String) = edit { it.copy(server = it.server.copy(apiKey = key.trim())) }
 
+    fun finishOnboarding() = edit { it.copy(onboarded = true) }
+
     fun connect() {
-        _ui.update { it.copy(connecting = true, connectMessage = str(R.string.connecting), connectOk = false) }
+        _ui.update { it.copy(connecting = true, connectMessage = null, connectOk = false) }
         viewModelScope.launch {
             val s = store.load()
             val result = withContext(Dispatchers.IO) { runCatching { SpeechClient(s.server).catalog() } }
             result.onSuccess { c ->
                 edit { cur ->
                     val voice = cur.ttsVoice.takeIf { v -> c.voices.any { it.id == v } }
-                        ?: c.voices.firstOrNull { it.id == "af_heart" }?.id ?: c.voices.firstOrNull()?.id ?: cur.ttsVoice
+                        ?: c.voices.firstOrNull { it.id == "af_heart" }?.id ?: c.voices.firstOrNull()?.id ?: ""
                     val ttsModel = c.voices.firstOrNull { it.id == voice }?.model?.takeIf { it.isNotEmpty() }
-                        ?: cur.ttsModel.takeIf { it in c.ttsModels } ?: c.ttsModels.firstOrNull() ?: cur.ttsModel
-                    val sttModel = cur.sttModel.takeIf { it in c.sttModels } ?: c.sttModels.firstOrNull() ?: cur.sttModel
+                        ?: cur.ttsModel.takeIf { it in c.ttsModels } ?: c.ttsModels.firstOrNull() ?: ""
+                    val sttModel = cur.sttModel.takeIf { it in c.sttModels } ?: c.sttModels.firstOrNull() ?: ""
                     cur.copy(voices = c.voices, ttsModels = c.ttsModels, sttModels = c.sttModels,
-                        ttsVoice = voice, ttsModel = ttsModel, sttModel = sttModel)
+                        voicesGuessed = c.voicesGuessed, ttsVoice = voice, ttsModel = ttsModel, sttModel = sttModel)
                 }
-                _ui.update { it.copy(connecting = false, connectOk = true,
-                    connectMessage = if (c.sttModels.isEmpty()) str(R.string.connected_voices, plural(R.plurals.voice_count, c.voices.size))
-                        else str(R.string.connected_summary, plural(R.plurals.voice_count, c.voices.size), plural(R.plurals.model_count, c.sttModels.size))) }
+                val voices = plural(R.plurals.voice_count, c.voices.size)
+                val msg = if (c.sttModels.isEmpty()) str(R.string.connected_voices, voices)
+                    else str(R.string.connected_summary, voices, plural(R.plurals.model_count, c.sttModels.size))
+                _ui.update { it.copy(connecting = false, connectOk = true, connectMessage = msg) }
             }.onFailure { e ->
                 _ui.update { it.copy(connecting = false, connectOk = false,
                     connectMessage = str(R.string.connect_failed, e.message ?: e.javaClass.simpleName)) }
@@ -88,39 +99,55 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         cur.copy(ttsVoice = id, ttsModel = model)
     }
 
-    /** Speaks through Parley's own engine (not the system default), so this tests the service. */
-    fun speak(text: String) {
-        tts?.stop()
-        _ui.update { it.copy(speaking = true, ttsMessage = null) }
+    /** Plays a short greeting in [voiceId]. */
+    fun preview(voiceId: String) =
+        speak(str(R.string.voice_preview_text, KnownVoices.displayName(voiceId)), voiceId)
+
+    /**
+     * Speaks through Parley's own engine (not the system default), so this tests the service.
+     * [voiceId] null = the selected voice.
+     */
+    fun speak(text: String, voiceId: String? = null) {
+        val voice = voiceId ?: store.load().ttsVoice
+        _ui.update { it.copy(speakingVoice = voice, ttsMessage = null) }
+        tts?.let { say(it, text, voice); return }
+        val waiting = pending != null
+        pending = text to voice
+        if (waiting) return
         val app = getApplication<Application>()
-        val existing = tts
-        if (existing != null) { say(existing, text); return }
         var created: TextToSpeech? = null
         created = TextToSpeech(app, { status ->
             val engine = created ?: return@TextToSpeech
+            val (t, v) = pending ?: return@TextToSpeech
+            pending = null
             if (status == TextToSpeech.SUCCESS) {
                 tts = engine
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
-                    override fun onDone(id: String?) { _ui.update { it.copy(speaking = false) } }
+                    override fun onDone(id: String?) { _ui.update { it.copy(speakingVoice = null) } }
+                    override fun onStop(id: String?, interrupted: Boolean) { _ui.update { it.copy(speakingVoice = null) } }
                     @Deprecated("Deprecated in Java")
                     override fun onError(id: String?) { onError(id, -1) }
                     override fun onError(id: String?, code: Int) {
-                        _ui.update { it.copy(speaking = false, ttsMessage = str(R.string.tts_test_failed)) }
+                        _ui.update { it.copy(speakingVoice = null, ttsMessage = str(R.string.tts_test_failed)) }
                     }
                 })
-                say(engine, text)
+                say(engine, t, v)
             } else {
-                _ui.update { it.copy(speaking = false, ttsMessage = str(R.string.tts_test_failed)) }
+                _ui.update { it.copy(speakingVoice = null, ttsMessage = str(R.string.tts_test_failed)) }
             }
         }, app.packageName)
     }
 
-    private fun say(engine: TextToSpeech, text: String) {
-        val s = store.load()
-        engine.voices?.firstOrNull { it.name == s.ttsVoice }?.let { engine.voice = it }
+    fun stopSpeaking() {
+        tts?.stop()
+        _ui.update { it.copy(speakingVoice = null) }
+    }
+
+    private fun say(engine: TextToSpeech, text: String, voice: String) {
+        engine.voices?.firstOrNull { it.name == voice }?.let { engine.voice = it }
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "parley-test")
-        viewModelScope.launch { kotlinx.coroutines.delay(1500); refreshCacheSize() }
+        viewModelScope.launch { delay(2000); refreshCacheSize() }
     }
 
     fun toggleMic() {

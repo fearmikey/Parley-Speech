@@ -22,6 +22,10 @@ data class AppSettings(
     val voices: List<TtsVoiceInfo> = emptyList(),
     val ttsModels: List<String> = emptyList(),
     val sttModels: List<String> = emptyList(),
+    /** Voices are Parley's built-in Kokoro list (Open WebUI couldn't list the server's voices). */
+    val voicesGuessed: Boolean = false,
+    /** First-run setup guide finished (or skipped). */
+    val onboarded: Boolean = false,
 ) {
     val isConfigured: Boolean get() = server.baseUrl.isNotBlank()
 }
@@ -49,6 +53,8 @@ class SettingsStore(context: Context) {
         voices = decodeVoices(prefs.getString(K_VOICES, null)),
         ttsModels = decodeStrings(prefs.getString(K_TTS_MODELS, null)),
         sttModels = decodeStrings(prefs.getString(K_STT_MODELS, null)),
+        voicesGuessed = prefs.getBoolean(K_VOICES_GUESSED, false),
+        onboarded = prefs.getBoolean(K_ONBOARDED, false),
     )
 
     @Synchronized
@@ -67,6 +73,8 @@ class SettingsStore(context: Context) {
             putString(K_VOICES, encodeVoices(next.voices))
             putString(K_TTS_MODELS, JSONArray(next.ttsModels).toString())
             putString(K_STT_MODELS, JSONArray(next.sttModels).toString())
+            putBoolean(K_VOICES_GUESSED, next.voicesGuessed)
+            putBoolean(K_ONBOARDED, next.onboarded)
         }
         cached = next
         return next
@@ -85,6 +93,8 @@ class SettingsStore(context: Context) {
         private const val K_VOICES = "voices_json"
         private const val K_TTS_MODELS = "tts_models_json"
         private const val K_STT_MODELS = "stt_models_json"
+        private const val K_VOICES_GUESSED = "voices_guessed"
+        private const val K_ONBOARDED = "onboarded"
 
         fun encodeVoices(voices: List<TtsVoiceInfo>): String = JSONArray().apply {
             voices.forEach { v ->

@@ -86,6 +86,9 @@ but no streaming.
 - [x] Setup screen: voice/model pickers, speed, test speech through Parley's own engine, mic test,
       system integration status with shortcuts to the right Settings pages
 - [x] Android 17 local-network permission
+- [x] First-run setup guide (server, permissions, system integration); uncluttered home screen;
+      voice picker with previews
+- [x] Open WebUI voice-list workaround (built-in Kokoro list when the server accepts a Kokoro voice)
 - [x] JVM tests for all pure logic; emulator test against a local Speaches server
 
 ### Phase 2: daily-driver polish

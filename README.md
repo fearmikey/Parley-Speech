@@ -33,10 +33,15 @@ with Kokoro voices and faster-whisper), not to Google.
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/speaches-ai/Kokoro-82M-v1.0-ONNX
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/Systran/faster-distil-whisper-small.en
    ```
-2. In Parley: pick the server type, enter the URL and API key, and tap **Connect and load voices**.
-3. Pick a voice, try **Speak** and **Test microphone**.
-4. Under **Use Parley everywhere**: allow the microphone, choose Parley as the preferred text-to-speech
-   engine, turn on the Parley voice typing keyboard and (optionally) make Parley the default voice input.
+2. Open Parley. The setup guide walks you through connecting the server, allowing the microphone and
+   turning Parley on in Android's settings (text-to-speech engine, voice typing keyboard and, optionally,
+   default voice input).
+3. On the home screen, pick a voice (tap play to hear each one), try a sentence and test the microphone.
+
+**Open WebUI note:** Open WebUI doesn't send its API key when it lists voices, so with a Speaches server
+that has `API_KEY` set it only offers stand-in OpenAI voice names. Parley detects a Kokoro server behind it
+and shows the real Kokoro voices. To have Open WebUI list the voices itself, let it reach Speaches without
+a key (for example on a private network between the two).
 
 For use away from home, reach the server over a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS.
 Self-signed certificates work if you install your CA in Android's settings.

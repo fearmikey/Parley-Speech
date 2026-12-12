@@ -1,20 +1,32 @@
 <resources>
-    <!-- Setup screen, voice input sheet, voice keyboard and error messages -->
+    <!-- Home, server, voices and setup guide screens -->
+    <string name="setup_guide">Setup guide</string>
+    <string name="finish_setup">Finish setting up Parley</string>
+    <plurals name="steps_left">
+        <item quantity="one">%d step left</item>
+        <item quantity="other">%d steps left</item>
+    </plurals>
+
     <string name="section_server">Speech server</string>
+    <string name="server_not_set">Not set up yet</string>
     <string name="mode_speaches">Speaches</string>
     <string name="mode_open_webui">Open WebUI</string>
-    <string name="mode_openai">OpenAI-compatible</string>
+    <string name="mode_openai">Other</string>
+    <string name="mode_speaches_desc">Recommended. Talk to Speaches directly: speech starts while it\'s generated and you pick the models.</string>
+    <string name="mode_open_webui_desc">Use Open WebUI\'s speech settings with your own API key. Its admin picks the models.</string>
+    <string name="mode_openai_desc">Any server with an OpenAI-compatible speech API.</string>
     <string name="server_url">Server URL</string>
-    <string name="server_url_hint_speaches">e.g. http://192.168.1.20:8000</string>
-    <string name="server_url_hint_open_webui">e.g. https://ai.example.com</string>
-    <string name="server_url_hint_openai">e.g. https://api.example.com/v1</string>
+    <string name="server_url_hint_speaches">http://192.168.1.20:8000</string>
+    <string name="server_url_hint_open_webui">https://ai.example.com</string>
+    <string name="server_url_hint_openai">https://api.example.com/v1</string>
     <string name="api_key">API key</string>
-    <string name="api_key_hint_open_webui">Open WebUI: Settings &gt; Account &gt; API keys</string>
+    <string name="api_key_hint_open_webui">In Open WebUI: Settings &gt; Account &gt; API keys</string>
     <string name="api_key_hint">Leave empty if the server has no key</string>
-    <string name="connect">Connect and load voices</string>
+    <string name="connect">Connect</string>
     <string name="connecting">Connecting…</string>
     <string name="connected_voices">Connected: %1$s</string>
     <string name="connected_summary">Connected: %1$s, %2$s</string>
+    <string name="connected_before">%1$s loaded</string>
     <plurals name="voice_count">
         <item quantity="one">%d voice</item>
         <item quantity="other">%d voices</item>
@@ -24,20 +36,28 @@
         <item quantity="other">%d transcription models</item>
     </plurals>
     <string name="connect_failed">Couldn\'t connect: %1$s</string>
+    <string name="voices_guessed">Open WebUI didn\'t share its voice list, so these are Kokoro\'s voices. Your server accepted one, so they should all work.</string>
+
     <string name="section_tts">Text-to-speech</string>
-    <string name="tts_model">Voice model</string>
-    <string name="tts_model_server_chosen">Chosen by the Open WebUI admin</string>
     <string name="voice">Voice</string>
-    <string name="speed">Speed: %1$sx</string>
-    <string name="test_text">Test sentence</string>
-    <string name="speaking">Speaking…</string>
-    <string name="tts_test_failed">Speech failed. Check the server settings.</string>
+    <string name="choose_voice">Choose a voice</string>
+    <string name="no_voices_short">Connect to a server to load voices</string>
+    <string name="no_voices">No voices yet. Connect to your speech server first.</string>
+    <string name="set_up_server">Set up server</string>
+    <string name="voice_female">Female</string>
+    <string name="voice_male">Male</string>
+    <string name="preview_voice">Play a sample</string>
+    <string name="voice_preview_text">Hi, I\'m %1$s. In 500 feet, turn left.</string>
+    <string name="speed_label">Speed</string>
+    <string name="test_text">Try a sentence</string>
+    <string name="tts_test_failed">Speech failed. Check the server and the voice.</string>
     <string name="tts_cache">Remember spoken phrases</string>
-    <string name="tts_cache_summary">Repeated phrases (like navigation prompts) play instantly and work offline. Cached: %1$s</string>
-    <string name="section_stt">Speech-to-text</string>
+    <string name="tts_cache_summary">Repeated phrases, like navigation prompts, play instantly and work offline.</string>
+    <string name="cache_size">%1$s saved on this phone</string>
+
+    <string name="section_stt">Voice typing</string>
     <string name="stt_model">Transcription model</string>
-    <string name="stt_model_server_chosen">Chosen by the Open WebUI admin</string>
-    <string name="language">Language</string>
+    <string name="language">Language you speak</string>
     <string name="language_auto">Detect automatically</string>
     <string name="test_mic">Test microphone</string>
     <string name="listening">Listening… speak now</string>
@@ -45,18 +65,34 @@
     <string name="heard">\u201c%1$s\u201d\n%2$.1f s of audio, transcribed in %3$.1f s</string>
     <string name="heard_nothing">Didn\'t hear any speech.</string>
     <string name="stt_failed">Transcription failed: %1$s</string>
-    <string name="section_system">Use Parley everywhere</string>
-    <string name="row_mic">Microphone access</string>
-    <string name="row_mic_desc">Needed for voice typing and voice input.</string>
-    <string name="row_lan">Local network access</string>
-    <string name="row_lan_desc">Android 17+ asks before apps reach servers on your home network.</string>
-    <string name="row_tts">System text-to-speech engine</string>
-    <string name="row_tts_desc">Maps, readers and TalkBack speak with Parley. Pick Parley as the preferred engine.</string>
+    <string name="about">Parley sends your text and voice only to the server you set. Nothing goes to Google or any other cloud unless you point it there.</string>
+
+    <!-- Setup guide -->
+    <string name="welcome_title">Welcome to Parley</string>
+    <string name="welcome_body">Natural voices and voice typing for your phone, from a speech server you control.</string>
+    <string name="welcome_tts">Speaks for maps, readers and TalkBack</string>
+    <string name="welcome_stt">Types what you say, in any app</string>
+    <string name="welcome_private">Runs on your own server, not Google\'s</string>
+    <string name="get_started">Get started</string>
+    <string name="skip_for_now">Skip for now</string>
+    <string name="guide_server_title">Connect your speech server</string>
+    <string name="guide_server_body">Parley sends speech work to a server you run, such as Speaches or Open WebUI.</string>
+    <string name="guide_permissions_title">Allow access</string>
+    <string name="guide_permissions_body">Parley only listens while you\'re dictating.</string>
+    <string name="guide_everywhere_title">Use Parley everywhere</string>
+    <string name="guide_everywhere_body">Turn these on in Android\'s settings, then come back. Each one shows On when it\'s done.</string>
+    <string name="row_mic">Microphone</string>
+    <string name="row_mic_desc">For voice typing and voice input.</string>
+    <string name="row_lan">Local network</string>
+    <string name="row_lan_desc">To reach a speech server on your home network.</string>
+    <string name="row_tts">Text-to-speech engine</string>
+    <string name="row_tts_desc">Under Preferred engine, pick Parley. Maps, readers and TalkBack then speak with your voice.</string>
     <string name="row_ime">Voice typing keyboard</string>
-    <string name="row_ime_desc">Turn on \u201cParley voice typing\u201d, then use your keyboard\'s mic key or the keyboard switcher.</string>
+    <string name="row_ime_desc">Turn on Parley voice typing. Switch to it with your keyboard\'s mic key or keyboard button.</string>
     <string name="row_voice_input">Default voice input</string>
-    <string name="row_voice_input_desc">Apps that use the system speech recognizer (assistant, search, some keyboards) use Parley.</string>
-    <string name="about">Parley sends your text and voice only to the server you set above. Nothing goes to Google or any other cloud unless you point it there.</string>
+    <string name="row_voice_input_desc">Pick Parley as the voice input app for assistants and search.</string>
+
+    <!-- Voice input sheet, voice keyboard and errors -->
     <string name="tap_to_speak">Tap the mic to speak</string>
     <string name="mic_permission_needed">Open Parley and allow microphone access.</string>
     <string name="not_configured">Set up a speech server in Parley first.</string>

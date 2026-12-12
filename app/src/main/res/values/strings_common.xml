@@ -7,6 +7,11 @@
     <string name="clear_cache">Clear</string>
     <string name="status_on">On</string>
     <string name="status_off">Off</string>
-    <string name="status_unknown">Check</string>
+    <string name="status_optional">Optional</string>
+    <string name="status_unknown">Android doesn\'t show this status</string>
     <string name="speak">Speak</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="next">Next</string>
+    <string name="done">Done</string>
 </resources>

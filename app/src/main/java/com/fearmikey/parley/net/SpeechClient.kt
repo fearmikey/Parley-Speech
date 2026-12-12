@@ -86,7 +86,21 @@ class SpeechClient(private val cfg: ServerConfig) {
         return Parsers.transcriptionText(body)
     }
 
-    data class Catalog(val ttsModels: List<String>, val voices: List<TtsVoiceInfo>, val sttModels: List<String>)
+    data class Catalog(
+        val ttsModels: List<String>,
+        val voices: List<TtsVoiceInfo>,
+        val sttModels: List<String>,
+        /** True when the voices come from Parley's built-in Kokoro list, not from the server. */
+        val voicesGuessed: Boolean = false,
+    )
+
+    /** True when the server can speak [voice] (a tiny synthesis; Open WebUI caches it). */
+    fun acceptsVoice(voice: String): Boolean = runCatching {
+        synthesize("Hi.", "", voice, 1.0f).use { audio ->
+            if (audio is SpeechAudio.Pcm) audio.stream.read(ByteArray(64))
+        }
+        true
+    }.getOrDefault(false)
 
     /** Lists what the server offers. Throws if the server can't be reached or rejects the key. */
     fun catalog(): Catalog = when (cfg.mode) {
@@ -98,9 +112,15 @@ class SpeechClient(private val cfg: ServerConfig) {
         }
         ServerMode.OPEN_WEBUI -> {
             // Both need a valid key; the voices call proves the server and key work.
-            val voices = Parsers.voiceList(get(Endpoints.voices(cfg)))
-            val models = runCatching { Parsers.modelIds(get(Endpoints.audioModels(cfg))) }.getOrDefault(emptyList())
-            Catalog(models, voices, emptyList())
+            var voices = Parsers.voiceList(get(Endpoints.voices(cfg)))
+            var guessed = false
+            if (KnownVoices.isOpenAiStock(voices) && acceptsVoice(KnownVoices.KOKORO_PROBE_VOICE)) {
+                // Open WebUI couldn't list its server's voices, but the server speaks a Kokoro-only
+                // voice: it runs Kokoro, and the stock names would all sound the same (or fail).
+                voices = KnownVoices.KOKORO
+                guessed = true
+            }
+            Catalog(emptyList(), voices, emptyList(), voicesGuessed = guessed)
         }
         ServerMode.OPENAI -> {
             val all = Parsers.modelIds(get(Endpoints.models(cfg)))

@@ -2,15 +2,45 @@ package com.fearmikey.parley.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fearmikey.parley.ui.theme.ParleyTheme
 
-/** Setup screen; also opened from the system TTS, recognizer and keyboard settings gears. */
+/** Single activity; also opened from the system TTS, recognizer and keyboard settings gears. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { ParleyTheme { SetupScreen() } }
+        setContent { ParleyTheme { ParleyNavigation() } }
+    }
+}
+
+private enum class Screen { HOME, GUIDE, SERVER, VOICES }
+
+@Composable
+private fun ParleyNavigation(vm: SetupViewModel = viewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    var screen by rememberSaveable { mutableStateOf(if (ui.settings.onboarded) Screen.HOME else Screen.GUIDE) }
+    var guideStep by rememberSaveable { mutableIntStateOf(GUIDE_WELCOME) }
+    BackHandler(enabled = screen == Screen.SERVER || screen == Screen.VOICES) { screen = Screen.HOME }
+    when (screen) {
+        Screen.HOME -> HomeScreen(
+            ui, vm,
+            onOpenServer = { screen = Screen.SERVER },
+            onOpenVoices = { screen = Screen.VOICES },
+            onOpenGuide = { guideStep = it; screen = Screen.GUIDE },
+        )
+        Screen.GUIDE -> OnboardingScreen(ui, vm, guideStep) { screen = Screen.HOME }
+        Screen.SERVER -> ServerScreen(ui, vm) { screen = Screen.HOME }
+        Screen.VOICES -> VoicesScreen(ui, vm, onBack = { screen = Screen.HOME }, onOpenServer = { screen = Screen.SERVER })
     }
 }
