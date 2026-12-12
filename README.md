@@ -13,7 +13,15 @@ with Kokoro voices and faster-whisper), not to Google.
   and any app that uses Android's TextToSpeech API speak with your server's voices. Speech streams while
   it's generated (Speaches), the app's speech rate is honored, and a voice is picked per language.
 - **Phrase cache**: repeated short phrases, like navigation prompts, play instantly and keep working
-  when the server is out of reach. Can be turned off or cleared.
+  when the server is out of reach. Can be turned off or cleared, and common navigation prompts can be
+  downloaded ahead of time.
+- **Backup voice**: optionally, another text-to-speech engine on the phone speaks when your server
+  can't be reached, so navigation never goes silent.
+- **Pronunciation fixes**: map abbreviations (St, Dr, Ave, I-35, US-75, N/S/E/W, mi/ft) are read in
+  full, and you can add your own words.
+- **Long texts start fast**: text is spoken sentence by sentence, with the next sentence fetched while
+  the current one plays.
+- **Per-app voices**: give an app (maps, a reader) its own voice or speed.
 - **Voice typing keyboard** ("Parley voice typing"): dictate messages in any app. It keeps listening
   between sentences, adds spaces and capitalization, and has space, delete, enter and a key to switch
   back to your normal keyboard.
@@ -22,7 +30,7 @@ with Kokoro voices and faster-whisper), not to Google.
 - **Three server types**: Speaches (recommended), Open WebUI's audio API (use your Open WebUI API key;
   the admin picks the models) or any OpenAI-compatible speech API.
 - **Private by design**: no Google, no analytics, no other cloud. Text and audio go only to the server
-  you set. Your API key is never backed up.
+  you set (or, if you turn on a backup voice, to that engine on your phone). Your API key is never backed up.
 
 ## Setup
 

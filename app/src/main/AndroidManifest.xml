@@ -11,6 +11,14 @@
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- Lists the other installed text-to-speech engines for the "backup voice" setting
+         (package visibility only; not a permission). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ParleyApp"
         android:allowBackup="true"

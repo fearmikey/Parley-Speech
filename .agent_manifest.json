@@ -23,7 +23,7 @@
     }
   },
   "data_flow_pattern": {
-    "description": "TTS: app -> Android TTS framework -> ParleyTtsService.onSynthesizeText -> (TtsCache hit -> play) else SpeechClient.synthesize -> Speaches/OpenAI raw PCM streamed into SynthesisCallback, or Open WebUI MP3 -> AudioDecoder -> callback; short phrases saved to TtsCache. STT: recognizer service / voice sheet / IME -> Dictation.run -> VoiceRecorder (Endpointer decides end of speech) -> WAV -> SpeechClient.transcribe -> text -> results bundle / activity result / InputConnection.commitText (TextJoin spacing). UI: MainActivity screens (guide, home, server, voices) -> SetupViewModel -> SettingsStore; Connect calls SpeechClient.catalog() and stores voices/models for offline use by the TTS engine.",
+    "description": "TTS: app -> Android TTS framework -> ParleyTtsService.onSynthesizeText -> per-app voice/speed -> TextNormalizer -> SentenceSplitter -> per piece (next piece fetched one ahead): (TtsCache hit -> play) else SpeechClient.synthesize -> Speaches/OpenAI raw PCM streamed into SynthesisCallback, or Open WebUI MP3 -> AudioDecoder -> callback; short pieces saved to TtsCache; server unreachable -> BackupEngine (another installed engine) speaks the rest. STT: recognizer service / voice sheet / IME -> Dictation.run -> VoiceRecorder (Endpointer decides end of speech) -> WAV -> SpeechClient.transcribe -> text -> results bundle / activity result / InputConnection.commitText (TextJoin spacing). UI: MainActivity screens (guide, home, server, voices) -> SetupViewModel -> SettingsStore; Connect calls SpeechClient.catalog() and stores voices/models for offline use by the TTS engine.",
     "layers": {
       "ui": "app/src/main/java/com/fearmikey/parley/ui/",
       "data": "app/src/main/java/com/fearmikey/parley/data/",
@@ -59,28 +59,65 @@
         "app/src/main/java/com/fearmikey/parley/net/SpeechClient.kt",
         "app/src/main/java/com/fearmikey/parley/net/KnownVoices.kt"
       ],
-      "notes": "ServerMode SPEACHES/OPEN_WEBUI/OPENAI. Endpoints.root strips trailing / and /v1 (or /api, /api/v1 for Open WebUI) and adds http:// when missing. synthesize(): Speaches pcm+sample_rate 24000 (streams), OPENAI pcm (24 kHz per spec, no Speaches-only fields), Open WebUI JSON without format (admin model, MP3 back). Reply type chosen by Content-Type (audio/pcm or empty -> Pcm, else Encoded). transcribe(): multipart WAV + model + response_format=json (not for Open WebUI) + language. catalog(): Speaches /v1/audio/models (models with voices) + /v1/models?task=automatic-speech-recognition; Open WebUI /api/v1/audio/voices (+models); OPENAI /v1/models filtered by name. Errors -> ServerException with server detail. Request bodies use fixed-length streaming (chunked bodies broke a simple server in testing)."
+      "notes": "ServerMode SPEACHES/OPEN_WEBUI/OPENAI. Endpoints.root strips trailing / and /v1 (or /api, /api/v1 for Open WebUI) and adds http:// when missing. synthesize(): Speaches pcm+sample_rate 24000 (streams), OPENAI pcm (24 kHz per spec, no Speaches-only fields), Open WebUI JSON without format (admin model, MP3 back). Reply type chosen by Content-Type (audio/pcm or empty -> Pcm, else Encoded). transcribe(): multipart WAV + model + response_format=json (not for Open WebUI) + language. catalog(): Speaches /v1/audio/models (models with voices) + /v1/models?task=automatic-speech-recognition; Open WebUI /api/v1/audio/voices (+models); OPENAI /v1/models filtered by name. Errors -> ServerException with server detail. Request bodies use fixed-length streaming (chunked bodies broke a simple server in testing). synthesize() takes connectTimeoutMs (default 8 s; the TTS engine and prefetch use 3 s)."
     },
     "settings": {
       "files": [
-        "app/src/main/java/com/fearmikey/parley/data/Settings.kt"
+        "app/src/main/java/com/fearmikey/parley/data/Settings.kt",
+        "app/src/main/java/com/fearmikey/parley/data/TtsExtras.kt"
       ],
-      "notes": "AppSettings: server (mode, baseUrl, apiKey), ttsModel, ttsVoice, speed (0.5-2.0 multiplier), sttModel, sttLanguage ('' = auto), cacheEnabled, voices/ttsModels/sttModels (catalog from last Connect, JSON in prefs). SettingsStore caches in memory; update() writes all keys. voicesGuessed (built-in Kokoro list in use), onboarded (setup guide finished)."
+      "notes": "AppSettings: server (mode, baseUrl, apiKey), ttsModel, ttsVoice, speed (0.5-2.0 multiplier), sttModel, sttLanguage ('' = auto), cacheEnabled, voices/ttsModels/sttModels (catalog from last Connect, JSON in prefs). SettingsStore caches in memory; update() writes all keys. voicesGuessed (built-in Kokoro list in use), onboarded (setup guide finished). TTS extras (after cacheEnabled): backupEngine (prefs tts_backup_engine), pronunciationBuiltIns (tts_pronunciation_builtins), pronunciations (tts_pronunciations_json), appVoices (tts_app_voices_json), recentApps (tts_recent_apps_json); codecs in data/TtsExtras.kt."
     },
     "tts_engine": {
       "files": [
         "app/src/main/java/com/fearmikey/parley/tts/ParleyTtsService.kt",
         "app/src/main/java/com/fearmikey/parley/tts/TtsDataActivity.kt",
         "app/src/main/java/com/fearmikey/parley/tts/VoiceLocales.kt",
-        "app/src/main/res/xml/tts_engine.xml"
+        "app/src/main/res/xml/tts_engine.xml",
+        "app/src/main/java/com/fearmikey/parley/tts/ServerSynth.kt",
+        "app/src/main/java/com/fearmikey/parley/tts/Failures.kt"
       ],
-      "notes": "Voices = catalog voices (placeholder 'default' voice before the first Connect), each Voice requiresNetwork, QUALITY_VERY_HIGH. Locale from server language tag, Piper name (en_US-...) or Kokoro prefix (a/b/e/f/h/i/j/p/z). Voice choice: request.voiceName, else VoiceLocales.pick (preferred voice if it speaks the language, then language+country, then language). Voice's own model wins over settings.ttsModel. Speed = user speed x speechRate/100, clamped 0.5-2.0. PCM streamed in maxBufferSize chunks with odd-byte carry; onStop closes the HTTP stream. Errors map to ERROR_NETWORK(_TIMEOUT)/SERVICE/SYNTHESIS/NOT_INSTALLED_YET. Pitch ignored."
+      "notes": "Voices = catalog voices (placeholder 'default' voice before the first Connect), each Voice requiresNetwork, QUALITY_VERY_HIGH. Locale from server language tag, Piper name (en_US-...) or Kokoro prefix (a/b/e/f/h/i/j/p/z). Caller: SynthesisRequest.callerUid -> package (shared uid: the one with a launcher entry), recorded in AppSettings.recentApps with its label (throttled: TtsExtras.needsTouch). Voice choice: VoiceLocales.choose = per-app override (if it speaks the requested language) > request.voiceName > VoiceLocales.pick (preferred voice if it speaks the language, then language+country, then language). Voice's own model wins over settings.ttsModel. Speed = (per-app speed or user speed) x speechRate/100, clamped 0.5-2.0. Text -> TextNormalizer -> SentenceSplitter (>200 chars) -> pieces; piece 1 streamed (PCM in maxBufferSize chunks with odd-byte carry) or decoded; piece n+1 fetched whole on a single background thread (ServerSynth.fetch) one request ahead (Speaches: after piece n's first audio; Open WebUI: at once). Output: one callback.start at the first clip's rate, later clips resampled (Wav.resample). Each piece cached when short. Speech requests use a 3 s connect timeout (ServerSynth.CONNECT_TIMEOUT_MS). Failures.isUnreachable (connect/timeout/DNS/IO, 502-504) -> remaining pieces spoken by BackupEngine when AppSettings.backupEngine is set; serverDownUntil (process-wide, 20 s) skips the server for uncached prompts after such a failure. onStop closes open responses (foreground and ahead) and stops the backup engine. Logcat (tag ParleyTts) carries piece counts/lengths only. Errors otherwise map to ERROR_NETWORK(_TIMEOUT)/SERVICE/SYNTHESIS/NOT_INSTALLED_YET. Pitch ignored."
     },
     "tts_cache": {
       "files": [
         "app/src/main/java/com/fearmikey/parley/tts/TtsCache.kt"
       ],
-      "notes": "SHA-256(model, voice, speed 2dp, trimmed text) -> <key>.pcm (magic PRLY, sample rate, PCM). Texts <= 300 chars only; utterances > 4 MB PCM not cached; LRU by lastModified, trimmed to 64 MB. Clear + size shown on the setup screen."
+      "notes": "SHA-256(model, voice, speed 2dp, canonical text: trimmed, whitespace collapsed, one trailing period dropped) -> <key>.pcm (magic PRLY, sample rate, PCM). Pieces <= 300 chars only (short phrases and the sentences of split long texts); utterances > 4 MB PCM not cached; LRU by lastModified, trimmed to 64 MB. Clear + size shown on the home screen; filled ahead of time by Download navigation phrases."
+    },
+    "tts_backup_engine": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/tts/BackupEngine.kt",
+        "app/src/main/AndroidManifest.xml"
+      ],
+      "notes": "Backup voice: TextToSpeech bound to the chosen engine package (AppSettings.backupEngine, '' = off, default off). synthesize(): waits for init (5 s), sets language from the request + speech rate, synthesizeToFile into cacheDir, waits on a latch (10 s + 60 ms/char), parses the WAV (Wav.parse/toMono) and returns PCM; stop() releases the latch (onStop). installed(): queryIntentServices(TTS_SERVICE) minus Parley, needs the <queries> TTS_SERVICE intent in the manifest (package visibility, not a permission)."
+    },
+    "tts_pronunciation": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/tts/TextNormalizer.kt",
+        "app/src/main/java/com/fearmikey/parley/ui/PronunciationScreen.kt"
+      ],
+      "notes": "Pure TextNormalizer(builtIns, user words): user words first (whole word via letter/digit lookarounds; all-lowercase word = case-insensitive, otherwise exact; longest first), then built-ins: I-35/IH-35 -> Interstate 35, US-75/US 75 -> U S 75, SR/SH/FM/CR-n, units after numbers (mi, ft, km, yd, mph, kph, km/h, min, hr; singular for 1), then a word pass: street types (St, Dr, Ave, Blvd, Rd, Ln, Ct, Hwy, Pkwy, Fwy, Cir, Pl, Sq, Ter, Expy; Title or UPPER case only) after a capitalized word/number (Hwy/Fwy/Expy/Pkwy also before a number); St/Dr/Mt/Ft before a capitalized word when not after a name -> Saint/Doctor/Mount/Fort (NOT_NAMES lists capitalized sentence starters like Call/Visit/To); compass N/S/E/W/NE/NW/SE/SW after a road word or route number, or before a name followed by a street type within 3 words. An abbreviation's period is kept only where it also ends a sentence. Applied before splitting and before the cache key. Screen: built-ins switch, user word list (add/remove), live 'Try it' preview."
+    },
+    "tts_sentences": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/tts/SentenceSplitter.kt"
+      ],
+      "notes": "Pure splitter for texts > 200 chars: splits after .!? (plus closing quotes/brackets) + whitespace + uppercase/digit/opening quote; not after abbreviations (Dr, Mr, St, e.g., i.e., a.m., U.S., months...) or single-letter initials; no split inside decimals; always at blank lines; pieces > 300 chars broken at ; : , or dashes (else at a space); fragments < 4 chars merged into the next piece."
+    },
+    "tts_per_app_voices": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/data/TtsExtras.kt",
+        "app/src/main/java/com/fearmikey/parley/ui/AppVoicesScreen.kt"
+      ],
+      "notes": "AppVoice(pkg, voice '' = default, speed <= 0 = default) list in AppSettings.appVoices (JSON, default entries dropped); RecentApp(pkg, lastUsed, label) list (newest first, max 12, refreshed at most every 10 min for the same top app). Screen (from More voice options): recent apps + apps with overrides, tap to expand voice and speed pickers (Default, 0.75-2.0x); reloads settings on resume since the service writes recent apps."
+    },
+    "tts_nav_prefetch": {
+      "files": [
+        "app/src/main/java/com/fearmikey/parley/tts/NavPhrases.kt",
+        "app/src/main/java/com/fearmikey/parley/ui/MoreVoiceScreen.kt"
+      ],
+      "notes": "NavPhrases.ALL: 92 prompts (actions, distance x action, roundabout exits). SetupViewModel.downloadNavPhrases(): for the selected voice at speed VoiceLocales.speed(user speed, 100), normalizes each phrase and calls ServerSynth.fetch (skips cached ones), progress in SetupUi.navPrefetch, cancel closes the open response. ~7.5 MB for 92 Kokoro phrases at 24 kHz, well within the 64 MB cache. More voice options screen (from the Text-to-speech section): backup voice picker (Off + installed engines, tip when exactly one exists), Per-app voices row, navigation phrases with progress/cancel; disabled when the phrase cache is off."
     },
     "dictation_core": {
       "files": [
@@ -138,7 +175,10 @@
         "app/src/main/res/drawable/ic_keyboard.xml",
         "app/src/main/res/drawable/ic_dns.xml",
         "app/src/main/res/drawable/ic_wifi.xml",
-        "app/src/main/res/drawable/ic_record_voice.xml"
+        "app/src/main/res/drawable/ic_record_voice.xml",
+        "app/src/main/res/drawable/ic_tune.xml",
+        "app/src/main/res/drawable/ic_spellcheck.xml",
+        "app/src/main/res/drawable/ic_delete.xml"
       ],
       "notes": "Themes: Theme.Parley, Theme.Parley.Translucent (voice sheet), Theme.Parley.Invisible (TTS data checks). Icon: white speech bubble with teal sound bars on #0F5C5C (placeholder design). UI icons are Material Symbols paths (Apache-2.0) as vector drawables; no icons library dependency."
     },
@@ -149,7 +189,7 @@
         "app/src/main/java/com/fearmikey/parley/ui/Components.kt",
         "app/src/main/java/com/fearmikey/parley/ui/SystemStatus.kt"
       ],
-      "notes": "MainActivity hosts ParleyNavigation: rememberSaveable Screen enum HOME / GUIDE / SERVER / VOICES (no navigation library), BackHandler returns to HOME. Starts in GUIDE until AppSettings.onboarded. One activity-scoped SetupViewModel (StateFlow SetupUi) shared by all screens: connect/catalog, selectVoice, speak(text, voiceId) and preview(voiceId) through Parley's own engine (TextToSpeech(ctx, l, packageName)), stopSpeaking, mic test, cache size/clear, finishOnboarding. Components: Section card, Hint, IconBadge, StatusPill (on / off / neutral), Picker dropdown. SystemStatus reads mic + ACCESS_LOCAL_NETWORK (API 37+) permissions, preferred TTS engine (Settings.Secure.TTS_DEFAULT_SYNTH), IME enabled, default recognizer (hidden voice_recognition_service, null if unreadable); missingSteps() counts mic, LAN, TTS engine, keyboard; opens the matching Settings pages; recognizerAdbCommand() builds `adb shell settings put secure voice_recognition_service <pkg>/<ParleyRecognitionService>`. rememberResumeTick() (OnboardingScreen.kt) re-reads statuses on resume."
+      "notes": "MainActivity hosts ParleyNavigation: rememberSaveable Screen enum HOME / GUIDE / SERVER / VOICES / PRONUNCIATION / MORE_VOICE / APP_VOICES (no navigation library), BackHandler returns to HOME (APP_VOICES -> MORE_VOICE). Starts in GUIDE until AppSettings.onboarded. One activity-scoped SetupViewModel (StateFlow SetupUi) shared by all screens: connect/catalog, selectVoice, speak(text, voiceId) and preview(voiceId) through Parley's own engine (TextToSpeech(ctx, l, packageName)), stopSpeaking, mic test, cache size/clear, finishOnboarding, reload, add/removePronunciation, setAppVoice, download/cancelNavPhrases. Components: Section card, Hint, IconBadge, StatusPill (on / off / neutral), Picker dropdown. SystemStatus reads mic + ACCESS_LOCAL_NETWORK (API 37+) permissions, preferred TTS engine (Settings.Secure.TTS_DEFAULT_SYNTH), IME enabled, default recognizer (hidden voice_recognition_service, null if unreadable); missingSteps() counts mic, LAN, TTS engine, keyboard; opens the matching Settings pages; recognizerAdbCommand() builds `adb shell settings put secure voice_recognition_service <pkg>/<ParleyRecognitionService>`. rememberResumeTick() (OnboardingScreen.kt) re-reads statuses on resume."
     },
     "setup_guide": {
       "files": [
@@ -161,7 +201,7 @@
       "files": [
         "app/src/main/java/com/fearmikey/parley/ui/HomeScreen.kt"
       ],
-      "notes": "TopAppBar with Setup guide. Finish-setup banner when SystemStatus.missingSteps > 0. Server NavRow (mode + host) -> SERVER. Text-to-speech section: voice NavRow (display name, language, gender) -> VOICES, speed slider (0.5-2.0, 0.05 steps), try-a-sentence field with play/stop, phrase cache switch + size + Clear. Voice typing section: transcription model picker (only when >1 model and not Open WebUI), language picker, mic test with level dot and result box. Privacy footer."
+      "notes": "TopAppBar with Setup guide. Finish-setup banner when SystemStatus.missingSteps > 0. Server NavRow (mode + host) -> SERVER. Text-to-speech section: voice NavRow (display name, language, gender) -> VOICES, speed slider (0.5-2.0, 0.05 steps), try-a-sentence field with play/stop, phrase cache switch + size + Clear, then Pronunciation row (-> PRONUNCIATION) and More voice options row (-> MORE_VOICE). Voice typing section: transcription model picker (only when >1 model and not Open WebUI), language picker, mic test with level dot and result box. Privacy footer."
     },
     "server_screen": {
       "files": [
@@ -193,18 +233,22 @@
       "app/src/test/java/com/fearmikey/parley/tts/TtsCacheTest.kt",
       "app/src/test/java/com/fearmikey/parley/ime/TextJoinTest.kt",
       "app/src/test/java/com/fearmikey/parley/stt/DictationTest.kt",
-      "app/src/test/java/com/fearmikey/parley/net/KnownVoicesTest.kt"
+      "app/src/test/java/com/fearmikey/parley/net/KnownVoicesTest.kt",
+      "app/src/test/java/com/fearmikey/parley/tts/TextNormalizerTest.kt",
+      "app/src/test/java/com/fearmikey/parley/tts/SentenceSplitterTest.kt",
+      "app/src/test/java/com/fearmikey/parley/tts/TtsExtrasTest.kt"
     ]
   },
   "known_gaps_and_stubs": [
     "Not tested on a physical phone yet; emulator-tested against a local Speaches server only.",
     "No partial (live) recognition results: server APIs transcribe whole recordings (phase 3: Speaches realtime API).",
-    "No offline fallback when the server is unreachable and the phrase isn't cached: the engine reports a network error (phase 2: hand off to another installed engine).",
     "Open WebUI mode can't list the real voices when its TTS server needs an API key; Parley falls back to the built-in Kokoro list only if the server accepts a Kokoro voice (Piper/other servers behind Open WebUI show Open WebUI's stock list).",
     "Open WebUI mode: no streaming (whole MP3 per utterance), models chosen by the Open WebUI admin; STT upload must be an allowed content type there (audio/wav).",
     "Pitch is ignored (server APIs have no pitch parameter).",
     "Default-recognizer status can't be read on newer Android (hidden setting): shown as 'Check'.",
     "Release signing key not created yet; AllowedAPKSigningKeys fingerprint to be recorded at the first release.",
-    "Launcher icon is a placeholder design."
+    "Launcher icon is a placeholder design.",
+    "Backup voice hands text to another engine on the phone (user's opt-in); some engines (e.g. Google's network voices) may use the internet themselves.",
+    "Navigation phrase prefetch covers the selected voice at the default app speech rate; an app with its own rate or a per-app voice/speed uses different cache keys and misses the prefetched audio."
   ]
 }

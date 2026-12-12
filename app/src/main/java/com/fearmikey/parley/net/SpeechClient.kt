@@ -31,7 +31,10 @@ class SpeechClient(private val cfg: ServerConfig) {
      * Synthesizes [text]. Speaches gets `response_format=pcm` at [sampleRate] so audio streams;
      * OpenAI-compatible servers get pcm (24 kHz by the OpenAI spec); Open WebUI returns MP3.
      */
-    fun synthesize(text: String, model: String, voice: String, speed: Float, sampleRate: Int = 24000): SpeechAudio {
+    fun synthesize(
+        text: String, model: String, voice: String, speed: Float, sampleRate: Int = 24000,
+        connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+    ): SpeechAudio {
         val body = JSONObject().put("input", text).put("speed", speed.toDouble())
         if (voice.isNotEmpty()) body.put("voice", voice)
         when (cfg.mode) {
@@ -43,7 +46,7 @@ class SpeechClient(private val cfg: ServerConfig) {
             ServerMode.OPEN_WEBUI -> if (model.isNotEmpty()) body.put("model", model)
         }
         val payload = body.toString().toByteArray(Charsets.UTF_8)
-        val conn = open(Endpoints.speech(cfg), "POST", readTimeoutMs = 60_000)
+        val conn = open(Endpoints.speech(cfg), "POST", readTimeoutMs = 60_000, connectTimeoutMs = connectTimeoutMs)
         conn.setRequestProperty("Content-Type", "application/json")
         // Fixed length, not chunked: some proxies and small servers mishandle chunked request bodies.
         conn.setFixedLengthStreamingMode(payload.size)
@@ -138,10 +141,10 @@ class SpeechClient(private val cfg: ServerConfig) {
         return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }.also { conn.disconnect() }
     }
 
-    private fun open(url: String, method: String, readTimeoutMs: Int): HttpURLConnection {
+    private fun open(url: String, method: String, readTimeoutMs: Int, connectTimeoutMs: Int = CONNECT_TIMEOUT_MS): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.requestMethod = method
-        conn.connectTimeout = 8_000
+        conn.connectTimeout = connectTimeoutMs
         conn.readTimeout = readTimeoutMs
         conn.doInput = true
         if (method == "POST") conn.doOutput = true
@@ -149,6 +152,10 @@ class SpeechClient(private val cfg: ServerConfig) {
         conn.setRequestProperty("User-Agent", "Parley")
         if (cfg.apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${cfg.apiKey.trim()}")
         return conn
+    }
+
+    companion object {
+        const val CONNECT_TIMEOUT_MS = 8_000
     }
 
     private fun failure(conn: HttpURLConnection, code: Int): ServerException {

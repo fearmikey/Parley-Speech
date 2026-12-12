@@ -1,0 +1,30 @@
+package com.fearmikey.parley.tts
+
+import com.fearmikey.parley.net.ServerException
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+
+/** Classifies synthesis failures (pure, JVM-tested). */
+object Failures {
+    /** Gateway errors a reverse proxy returns when the speech server behind it is down. */
+    private val GATEWAY_CODES = setOf(502, 503, 504)
+
+    /**
+     * True when the server couldn't be reached (refused, timed out, no route, DNS, dropped
+     * connection, or a proxy's gateway error), so a backup engine should speak instead. A server
+     * that answered with an error such as 400/401/500 is not "unreachable": that's a setup problem
+     * the user should see, not hide behind another voice.
+     */
+    fun isUnreachable(e: Throwable): Boolean = when (e) {
+        is ServerException -> e.code in GATEWAY_CODES
+        is ConnectException, is NoRouteToHostException, is UnknownHostException, is SocketTimeoutException -> true
+        is SocketException, is InterruptedIOException -> true
+        is IOException -> true // e.g. "unexpected end of stream": the connection dropped
+        else -> e.cause?.let { it !== e && isUnreachable(it) } ?: false
+    }
+}

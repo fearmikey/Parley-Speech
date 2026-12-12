@@ -14,9 +14,10 @@ class TtsCache(private val dir: File, private val maxBytes: Long) {
 
     class Entry(val sampleRate: Int, val pcm: ByteArray)
 
+    /** Key for already-normalized [text]; whitespace and a trailing period don't matter ([canonical]). */
     fun key(model: String, voice: String, speed: Float, text: String): String {
         val md = MessageDigest.getInstance("SHA-256")
-        md.update("$model\u0000$voice\u0000${"%.2f".format(java.util.Locale.ROOT, speed)}\u0000${text.trim()}".toByteArray())
+        md.update("$model\u0000$voice\u0000${"%.2f".format(java.util.Locale.ROOT, speed)}\u0000${canonical(text)}".toByteArray())
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
@@ -67,5 +68,8 @@ class TtsCache(private val dir: File, private val maxBytes: Long) {
         private const val MAGIC = 0x50524c59 // "PRLY"
 
         fun cacheable(text: String) = text.isNotBlank() && text.length <= MAX_TEXT_CHARS
+
+        /** Collapses whitespace and drops one trailing period, so "Turn left." and "Turn left" share audio. */
+        fun canonical(text: String): String = text.trim().replace(Regex("\\s+"), " ").removeSuffix(".").trimEnd()
     }
 }
