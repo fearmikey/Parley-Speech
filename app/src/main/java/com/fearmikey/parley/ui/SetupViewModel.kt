@@ -170,7 +170,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 d.run(object : Dictation.Listener {
                     override fun onLevel(db: Float) { _ui.update { it.copy(micLevel = ((db - 30f) / 40f).coerceIn(0f, 1f)) } }
                     override fun onTranscribing() { sent = System.nanoTime(); _ui.update { it.copy(micPhase = MicPhase.TRANSCRIBING, micLevel = 0f) } }
-                })
+                    override fun onPartial(text: String, clipped: Boolean) { _ui.update { it.copy(micMessage = text) } }
+                }, partials = true)
             }
             dictation = null
             val msg = when (outcome) {

@@ -42,6 +42,15 @@ class VoiceRecorder(private val endpointer: Endpointer = Endpointer()) {
 
     val isCancelled: Boolean get() = cancelled
 
+    /** Everything recorded so far (16-bit mono PCM), readable while recording for live text. */
+    private val out = PcmBuffer(SAMPLE_RATE * 2 * 10)
+
+    /** Bytes recorded so far. */
+    val recordedBytes: Int get() = out.size()
+
+    /** Copy of the recording from byte [from] (even) to now. */
+    fun pcmFrom(from: Int): ByteArray = out.copyFrom(from)
+
     @SuppressLint("MissingPermission") // checked by hasPermission() at every call site
     fun record(listener: Listener): Result {
         val rate = SAMPLE_RATE
@@ -57,7 +66,6 @@ class VoiceRecorder(private val endpointer: Endpointer = Endpointer()) {
         }
         val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(rec.audioSessionId) }.getOrNull() else null
         val frame = ShortArray(rate / 50) // 20 ms
-        val out = ByteArrayOutputStream(rate * 2 * 10)
         val bb = ByteBuffer.allocate(frame.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         try {
             rec.startRecording()
@@ -93,6 +101,10 @@ class VoiceRecorder(private val endpointer: Endpointer = Endpointer()) {
         // detector never fired (soft voice): treat any manual stop after 0.5 s as speech.
         val manual = stopRequested && !cancelled && endpointer.elapsedMs > 500
         return Result(out.toByteArray(), rate, endpointer.heardSpeech || manual)
+    }
+
+    private class PcmBuffer(size: Int) : ByteArrayOutputStream(size) {
+        @Synchronized fun copyFrom(from: Int): ByteArray = buf.copyOfRange(from.coerceIn(0, count), count)
     }
 
     companion object {

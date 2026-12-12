@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Live text: your words appear in the voice keyboard and the voice input box while you talk, and the
+  system recognizer sends partial results to apps that ask for them. Works with all three server
+  types by re-transcribing the audio so far about once a second; can be turned off.
+- Voice commands in the voice keyboard: "new line", "new paragraph", "period", "comma",
+  "question mark", "exclamation point", "delete that" / "scratch that" (removes what you just said)
+  and "send". Can be turned off.
+- Custom words: a list of names and terms sent to Whisper as its prompt so they're spelled your way
+  (Speaches and OpenAI-compatible servers).
 - System text-to-speech engine backed by a self-hosted speech server (Speaches, Open WebUI or any
   OpenAI-compatible API), with streaming speech, per-language voice selection and a phrase cache.
 - System speech recognizer, "Speak now" voice input sheet and a voice typing keyboard.
