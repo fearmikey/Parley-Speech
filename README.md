@@ -36,8 +36,8 @@ with Kokoro voices and faster-whisper), not to Google.
   "Speak now" voice input intent use Parley Speech.
 - **Backup addresses**: give the server up to two more addresses (for example your Tailscale or
   reverse-proxy address next to the home Wi-Fi one). Parley uses the one that answered last, tries the
-  next when one can't be reached, and moves back to the main address once it answers again.
-- **Read aloud**: select text in any app and choose "Read aloud" (or share text to Parley Speech) to hear
+  next when one can't be reached, and moves back to the main address once it answers again (checked right away when the phone changes networks).
+- **Read aloud**: select text in any app and choose "Read with Parley" (or share text to Parley Speech) to hear
   it in your Parley voice, whatever the phone's default engine is.
 - **Three server types**: Speaches (recommended), Open WebUI's audio API (use your Open WebUI API key;
   the admin picks the models) or any OpenAI-compatible speech API.
@@ -73,6 +73,7 @@ Self-signed certificates work if you install your CA in Android's settings.
 |---|---|
 | `INTERNET` | Talk to your speech server |
 | `ACCESS_LOCAL_NETWORK` | Android 17+ permission for servers on your home network |
+| `ACCESS_NETWORK_STATE` | Notices when the phone switches between Wi-Fi and mobile data, to pick the right server address (no prompt) |
 | `RECORD_AUDIO` | Voice typing and voice input |
 
 ## Architecture

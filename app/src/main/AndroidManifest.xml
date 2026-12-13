@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Speech-to-text: voice keyboard, voice input dialog and the system recognizer. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Notices Wi-Fi / mobile data changes so the main server address is checked again right away
+         (normal permission: granted at install, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 

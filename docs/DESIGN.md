@@ -104,8 +104,10 @@ Every `SpeechClient` request (TTS, STT, catalog) goes through `request()`: addre
 address answered (any HTTP status), its reply stands: no retry after the body was sent. With several
 addresses the connect timeout is at most 4 s per address (TTS keeps its 3 s). While a backup is in
 use, the main address is probed in the background (`GET /v1/models`, any non-gateway reply counts) at
-most once a minute, triggered by requests, so the phone moves back to the home address. No
-ConnectivityManager callback (it would need ACCESS_NETWORK_STATE). The last address that answered is
+most once a minute, triggered by requests, so the phone moves back to the home address. When the
+default network changes (ConnectivityManager default-network callback in `ParleyApp`, needs the
+normal ACCESS_NETWORK_STATE permission, approved by the owner), `ServerRoute.networkChanged` waits
+1.5 s and checks the addresses in the user's order, preferring the first that answers. The last address that answered is
 kept in prefs (`server_preferred_url`) so a restart doesn't begin with a dead address. Pure logic in
 `ServerSelector` (JVM-tested); the Server screen shows "Using <host> · answered <time>" and Check now.
 

@@ -49,7 +49,7 @@
     <string name="time_just_now">just now</string>
 
     <!-- "Read aloud" in other apps' text selection menu and share sheet -->
-    <string name="read_aloud">Read aloud</string>
+    <string name="read_aloud">Read with Parley</string>
     <string name="read_aloud_loading">Getting the voice ready…</string>
     <string name="read_aloud_speaking">Reading aloud</string>
     <string name="read_aloud_failed">Couldn\'t read this aloud. Check the speech server in Parley Speech.</string>

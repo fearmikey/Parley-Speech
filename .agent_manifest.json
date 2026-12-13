@@ -1,7 +1,7 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-12",
+    "last_updated": "2026-12-13",
     "app_version": "0.2.0 (versionCode 2, not released yet: the owner tags and signs it)"
   },
   "project": {
@@ -68,7 +68,7 @@
         "app/src/main/java/com/fearmikey/parley/net/SpeechClient.kt",
         "app/src/main/java/com/fearmikey/parley/ParleyApp.kt"
       ],
-      "notes": "Approved by the owner in chat. ServerSelector (pure, JVM-tested): preferred address (last that answered) first, then the user's order; claimPrimaryProbe allows one background check of the main address per 60 s while a backup is preferred; isGatewayError (502-504); connectTimeout. ServerRoute (process-wide object): wraps the selector, exposes status StateFlow (url, okAt, failedAt) for the UI, maybeProbePrimary (daemon thread, GET Endpoints.models of the main URL, 3 s connect; any non-gateway reply = reachable), checkNow (Server screen 'Check now': first address that answers). ParleyApp restores the preferred address from prefs server_preferred_url (SettingsStore.preferredUrl) and saves it on change. No ConnectivityManager callback (would need ACCESS_NETWORK_STATE): re-probes are triggered by requests."
+      "notes": "Approved by the owner in chat. ServerSelector (pure, JVM-tested): preferred address (last that answered) first, then the user's order; claimPrimaryProbe allows one background check of the main address per 60 s while a backup is preferred; isGatewayError (502-504); connectTimeout. ServerRoute (process-wide object): wraps the selector, exposes status StateFlow (url, okAt, failedAt) for the UI, maybeProbePrimary (daemon thread, GET Endpoints.models of the main URL, 3 s connect; any non-gateway reply = reachable), checkNow (Server screen 'Check now': first address that answers). ParleyApp restores the preferred address from prefs server_preferred_url (SettingsStore.preferredUrl) and saves it on change. ParleyApp.watchNetwork registers a default-network callback (ACCESS_NETWORK_STATE, normal permission, owner-approved); on a network change (not the first callback) ServerRoute.networkChanged waits 1.5 s and checks the addresses in the user's order (debounced 5 s), preferring the first that answers. Requests also trigger the once-a-minute primary probe."
     },
     "settings": {
       "files": [
@@ -134,7 +134,7 @@
         "app/src/main/java/com/fearmikey/parley/tts/ReadAloudText.kt",
         "app/src/main/AndroidManifest.xml"
       ],
-      "notes": "Approved by the owner in chat. Activity for ACTION_PROCESS_TEXT and ACTION_SEND (text/plain), label @string/read_aloud ('Read aloud'), Theme.Parley.Translucent, excludeFromRecents, taskAffinity=\"\" (a NEW_TASK share launch must not bring MainActivity up behind the card). Reads EXTRA_PROCESS_TEXT / EXTRA_TEXT, never sets a result (read-only). TextToSpeech(applicationContext, listener, packageName) = Parley's engine; text split by ReadAloudText.chunks (pure, JVM-tested) into <= getMaxSpeechInputLength() chunks at sentence boundaries, queued; finish() on the last chunk's onDone. Compose bottom card: volume badge, 'Getting the voice ready…' / 'Reading aloud', 2-line preview (ReadAloudText.preview), Stop; tap outside = stop; errors (not set up, empty, engine error) shown with Close."
+      "notes": "Approved by the owner in chat. Activity for ACTION_PROCESS_TEXT and ACTION_SEND (text/plain), label @string/read_aloud ('Read with Parley', so it's not confused with Google's Select to Speak 'Read aloud'), Theme.Parley.Translucent, excludeFromRecents, taskAffinity=\"\" (a NEW_TASK share launch must not bring MainActivity up behind the card). Reads EXTRA_PROCESS_TEXT / EXTRA_TEXT, never sets a result (read-only). TextToSpeech(applicationContext, listener, packageName) = Parley's engine; text split by ReadAloudText.chunks (pure, JVM-tested) into <= getMaxSpeechInputLength() chunks at sentence boundaries, queued; finish() on the last chunk's onDone. Compose bottom card: volume badge, 'Getting the voice ready…' / 'Reading aloud', 2-line preview (ReadAloudText.preview), Stop; tap outside = stop; errors (not set up, empty, engine error) shown with Close."
     },
     "dictation_core": {
       "files": [
@@ -298,7 +298,6 @@
     "Backup voice hands text to another engine on the phone (user's opt-in); some engines (e.g. Google's network voices) may use the internet themselves.",
     "Navigation phrase prefetch covers the selected voice at the default app speech rate; an app with its own rate or a per-app voice/speed uses different cache keys and misses the prefetched audio.",
     "Custom words have no effect in Open WebUI mode (its transcription endpoint reads only file + language) and little effect with distil-whisper models.",
-    "Server failover: the main address is re-checked only when Parley makes a request (at most once a minute) or on Check now; there is no network-change callback (would need ACCESS_NETWORK_STATE). One backup-only TTS request may still go to the backup right after arriving home.",
-    "Read aloud: phones with Select to Speak (Android Accessibility Suite) show two 'Read aloud' entries in the selection menu, Parley's and Google's."
+    "Server failover: a request in the first ~2 s after a network change may still use the previous address while the network check runs."
   ]
 }

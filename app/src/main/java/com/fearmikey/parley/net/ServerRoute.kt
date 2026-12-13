@@ -49,6 +49,28 @@ object ServerRoute {
     }
 
     /**
+     * The phone switched networks (e.g. Wi-Fi to mobile data): checks the addresses in the user's
+     * order in the background and prefers the first that answers, so arriving home moves Parley back
+     * to the home address before the next request. Waits briefly for the new network to settle and
+     * ignores bursts of callbacks.
+     */
+    fun networkChanged(cfg: ServerConfig) {
+        val urls = cfg.urls
+        if (urls.size < 2) return
+        val now = System.currentTimeMillis()
+        synchronized(this) {
+            if (now - lastNetworkCheck < NETWORK_CHECK_DEBOUNCE_MS) return
+            lastNetworkCheck = now
+        }
+        thread(name = "parley-netcheck", isDaemon = true) {
+            Thread.sleep(NETWORK_SETTLE_MS)
+            for (u in urls) if (reachable(cfg, u)) { succeeded(u); return@thread }
+        }
+    }
+
+    private var lastNetworkCheck = 0L
+
+    /**
      * "Check now": tries each address in order and makes the first one that answers the preferred
      * one. Blocking; returns that address, or null when none answered.
      */
@@ -76,4 +98,6 @@ object ServerRoute {
 
     private const val PROBE_CONNECT_TIMEOUT_MS = 3_000
     private const val PROBE_READ_TIMEOUT_MS = 5_000
+    private const val NETWORK_SETTLE_MS = 1_500L
+    private const val NETWORK_CHECK_DEBOUNCE_MS = 5_000L
 }

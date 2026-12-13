@@ -3,5 +3,5 @@
 • Backup voice when the server can't be reached; saved navigation phrases
 • Map abbreviations read in full, your own pronunciations, per-app voices
 • Backup server addresses (e.g. home and Tailscale), switched automatically
-• Read aloud: select text in any app and choose Read aloud
+• Read with Parley: select text in any app to hear it
 • New app icon
