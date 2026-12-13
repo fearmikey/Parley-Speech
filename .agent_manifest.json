@@ -47,7 +47,7 @@
       "app/proguard-rules.pro",
       "scripts/build-release.sh"
     ],
-    "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt (no changelogs/images yet)",
+    "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt, images/icon.png (no changelogs/screenshots yet)",
     "docs": "docs/DESIGN.md (framework, server dialect table, decisions, phased plan, open questions), README.md, CHANGELOG.md"
   },
   "feature_map": {
@@ -147,6 +147,7 @@
         "app/src/main/res/xml/backup_rules.xml",
         "app/src/main/res/xml/data_extraction_rules.xml",
         "app/src/main/res/drawable/ic_launcher_foreground.xml",
+        "app/src/main/res/drawable/ic_launcher_monochrome.xml",
         "app/src/main/res/drawable/ic_mic.xml",
         "app/src/main/res/mipmap-anydpi/ic_launcher.xml",
         "app/src/main/res/mipmap-anydpi/ic_launcher_round.xml",
@@ -164,7 +165,7 @@
         "app/src/main/res/drawable/ic_tune.xml",
         "app/src/main/res/drawable/ic_spellcheck.xml"
       ],
-      "notes": "Themes: Theme.Parley, Theme.Parley.Translucent (voice sheet), Theme.Parley.Invisible (TTS data checks). Icon: white speech bubble with teal sound bars on #0F5C5C (placeholder design). UI icons are Material Symbols paths (Apache-2.0) as vector drawables; no icons library dependency."
+      "notes": "Themes: Theme.Parley, Theme.Parley.Translucent (voice sheet), Theme.Parley.Invisible (TTS data checks). Icon (owner picked concept B): two overlapping speech bubbles, mint behind and white in front with a teal sound wave, on #0F6B6B (ic_launcher_background); monochrome layer for themed icons (back bubble at 50% alpha, wave cut out with evenOdd). Store icon fastlane/metadata/android/en-US/images/icon.png (512 px) rendered from the same geometry. Sources: the vector paths themselves; no mipmap bitmaps needed (minSdk 26 = adaptive icons everywhere). UI icons are Material Symbols paths (Apache-2.0) as vector drawables; no icons library dependency."
     },
     "ui_navigation": {
       "files": [
@@ -235,7 +236,6 @@
     "Pitch is ignored (server APIs have no pitch parameter).",
     "Default-recognizer status can't be read on newer Android (hidden setting): shown as 'Check'.",
     "Release signing key not created yet; AllowedAPKSigningKeys fingerprint to be recorded at the first release.",
-    "Launcher icon is a placeholder design.",
     "Custom words have no effect in Open WebUI mode (its transcription endpoint reads only file + language) and little effect with distil-whisper models."
   ]
 }

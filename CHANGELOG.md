@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- New app icon: two overlapping speech bubbles with a sound wave, with a themed (monochrome) version.
 - Live text: your words appear in the voice keyboard and the voice input box while you talk, and the
   system recognizer sends partial results to apps that ask for them. Works with all three server
   types by re-transcribing the audio so far about once a second; can be turned off.
