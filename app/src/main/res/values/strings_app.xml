@@ -54,6 +54,59 @@
     <string name="tts_cache">Remember spoken phrases</string>
     <string name="tts_cache_summary">Repeated phrases, like navigation prompts, play instantly and work offline.</string>
     <string name="cache_size">%1$s saved on this phone</string>
+    <!-- Text-to-speech extras: pronunciation, more voice options, per-app voices -->
+    <string name="pronunciation">Pronunciation</string>
+    <string name="pronunciation_builtins_on_summary">Map abbreviations: on</string>
+    <string name="pronunciation_builtins_off_summary">Map abbreviations: off</string>
+    <plurals name="pronunciation_count">
+        <item quantity="one">%d word of your own</item>
+        <item quantity="other">%d words of your own</item>
+    </plurals>
+    <string name="pronunciation_builtins">Fix map abbreviations</string>
+    <string name="pronunciation_builtins_summary">Reads St as Street (Saint before a name, as in St. Louis), Dr, Ave, Blvd and other street types in full, I-35 as Interstate 35, US-75 as U S 75, N, S, E, W after a road as North, South, East, West, and mi, ft, km after numbers.</string>
+    <string name="pronunciation_yours">Your words</string>
+    <string name="pronunciation_empty">Add a word that\'s read wrong, like a street or a name, and how it should sound.</string>
+    <string name="pronunciation_word">Word</string>
+    <string name="pronunciation_spoken">Say it as</string>
+    <string name="pronunciation_add">Add</string>
+    <string name="pronunciation_remove">Remove %1$s</string>
+    <string name="pronunciation_match_hint">Whole words only. Typed in lowercase, a word matches any case; with capitals, it matches exactly. Your words are applied before the map fixes.</string>
+    <string name="pronunciation_try">Try it</string>
+    <string name="pronunciation_try_default">In 500 ft, turn right onto St. Louis Ave, then take I-35 N.</string>
+    <string name="pronunciation_result">Sent to the server as: %1$s</string>
+    <string name="more_voice_options">More voice options</string>
+    <string name="more_voice_options_summary">Backup voice, per-app voices, navigation phrases</string>
+    <string name="backup_voice">Backup voice when the server can\'t be reached</string>
+    <string name="backup_voice_summary">When your server is down and a phrase isn\'t saved on the phone, this voice speaks instead, so navigation never goes silent. The text then goes to that engine, so pick one that works offline if that matters to you.</string>
+    <string name="backup_suggest">%1$s is installed and can be the backup.</string>
+    <string name="backup_none_installed">No other text-to-speech engine is installed. Install one, for example RHVoice or eSpeak NG, to use it as a backup.</string>
+    <string name="app_voices">Per-app voices</string>
+    <string name="app_voices_summary">Give an app its own voice or speed</string>
+    <plurals name="app_voices_count">
+        <item quantity="one">%d app has its own settings</item>
+        <item quantity="other">%d apps have their own settings</item>
+    </plurals>
+    <string name="app_voices_hint">Apps show up here after they speak through Parley Speech. A voice set here wins over the voice the app asks for, as long as it speaks the app\'s language.</string>
+    <string name="app_voices_empty">No apps have used Parley Speech yet. Use an app that talks, like maps or a reader, then come back.</string>
+    <string name="app_voice_default">Default</string>
+    <string name="app_voice_summary">%1$s  ·  %2$s</string>
+    <string name="app_voice_default_voice">Default voice</string>
+    <string name="app_voice_default_speed">Default speed</string>
+    <string name="speed_value">%1$s\u00d7</string>
+    <string name="nav_phrases">Navigation phrases</string>
+    <plurals name="nav_phrases_summary">
+        <item quantity="one">Saves %1$d common prompt, like \u201cIn 500 feet, turn left\u201d, in the current voice and speed, so it plays instantly and works without the server.</item>
+        <item quantity="other">Saves %1$d common prompts, like \u201cIn 500 feet, turn left\u201d, in the current voice and speed, so they play instantly and work without the server.</item>
+    </plurals>
+    <string name="nav_phrases_download">Download navigation phrases</string>
+    <string name="nav_phrases_progress">%1$d of %2$d</string>
+    <plurals name="nav_phrases_done">
+        <item quantity="one">%1$d phrase ready (%2$s saved on this phone)</item>
+        <item quantity="other">%1$d phrases ready (%2$s saved on this phone)</item>
+    </plurals>
+    <string name="nav_phrases_cancelled">Cancelled after %1$d of %2$d</string>
+    <string name="nav_phrases_failed">Stopped after %1$d of %2$d: %3$s</string>
+    <string name="nav_phrases_needs_cache">Turn on \u201cRemember spoken phrases\u201d to save them.</string>
 
     <string name="section_stt">Voice typing</string>
     <string name="stt_model">Transcription model</string>

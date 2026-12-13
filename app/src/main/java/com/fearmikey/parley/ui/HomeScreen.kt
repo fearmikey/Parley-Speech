@@ -68,6 +68,8 @@ fun HomeScreen(
     onOpenDictation: (DictationPage) -> Unit,
     onOpenVoices: () -> Unit,
     onOpenGuide: (step: Int) -> Unit,
+    onOpenPronunciation: () -> Unit = {},
+    onOpenMoreVoice: () -> Unit = {},
 ) {
     val s = ui.settings
     val ctx = LocalContext.current
@@ -166,6 +168,25 @@ fun HomeScreen(
                         TextButton(onClick = vm::clearCache) { Text(stringResource(R.string.clear_cache)) }
                     }
                 }
+                HorizontalDivider()
+                val pronunciationParts = listOfNotNull(
+                    stringResource(if (s.pronunciationBuiltIns) R.string.pronunciation_builtins_on_summary else R.string.pronunciation_builtins_off_summary),
+                    s.pronunciations.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.pronunciation_count, it, it) },
+                )
+                NavRow(
+                    icon = R.drawable.ic_spellcheck,
+                    title = stringResource(R.string.pronunciation),
+                    subtitle = pronunciationParts.joinToString("  ·  "),
+                    onClick = onOpenPronunciation,
+                    inCard = true,
+                )
+                NavRow(
+                    icon = R.drawable.ic_tune,
+                    title = stringResource(R.string.more_voice_options),
+                    subtitle = stringResource(R.string.more_voice_options_summary),
+                    onClick = onOpenMoreVoice,
+                    inCard = true,
+                )
             }
 
             // --- Dictation --------------------------------------------------------------------

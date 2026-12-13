@@ -57,6 +57,25 @@ object VoiceLocales {
         return voices.firstOrNull { sameLanguage(localeOf(it), lang) }
     }
 
+    /**
+     * Voice for one request. Order: the per-app override ([appVoice], set by the user on the
+     * Per-app voices screen) when it speaks the requested language, then the voice the app
+     * explicitly asked for ([requested]), then [pick] for the language, then any voice.
+     * The override skips a mismatched language so an app that switches language isn't read in
+     * the wrong one.
+     */
+    fun choose(
+        voices: List<TtsVoiceInfo>, appVoice: String, requested: String?, preferred: String, lang: String, country: String,
+    ): TtsVoiceInfo? {
+        if (appVoice.isNotEmpty()) {
+            voices.firstOrNull { it.id == appVoice }?.let { v ->
+                if (lang.isEmpty() || sameLanguage(localeOf(v), lang)) return v
+            }
+        }
+        voices.firstOrNull { it.id == requested }?.let { return it }
+        return pick(voices, preferred, lang, country) ?: voices.firstOrNull()
+    }
+
     /** Speed for the server: the user's multiplier times the app's rate (100 = normal), clamped. */
     fun speed(userSpeed: Float, speechRate: Int): Float {
         val rate = if (speechRate <= 0) 100 else speechRate

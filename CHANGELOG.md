@@ -27,3 +27,14 @@ All notable changes to this project will be documented in this file.
 - Voice picker grouped by language, with friendly names and a play button to hear each voice.
 - Open WebUI: when Open WebUI can't list its server's voices, Parley detects a Kokoro server and offers
   its 54 voices instead of Open WebUI's stand-in list, which all sounded the same or failed.
+- Backup voice: when the server can't be reached and a phrase isn't saved, another installed
+  text-to-speech engine (chosen in More voice options, off by default) speaks instead. Speech
+  requests give up connecting after 3 s, and for 20 s after a failure prompts go straight to the backup.
+- Pronunciation: map abbreviations are read in full (St, Dr, Ave, Blvd and other street types,
+  St. Louis as Saint Louis, I-35 as Interstate 35, US-75 as U S 75, N/S/E/W after a road, mi/ft/km
+  after numbers), plus your own words on a new Pronunciation screen with a live preview.
+- Long texts are split into sentences: speech starts after the first sentence while the next one is
+  fetched in the background (most noticeable on Open WebUI, which returns whole MP3 files).
+- Per-app voices: apps that spoke through Parley are listed, and each can get its own voice and speed.
+- Download navigation phrases: saves 92 common turn-by-turn prompts in the current voice and speed so
+  they play instantly and without the server.

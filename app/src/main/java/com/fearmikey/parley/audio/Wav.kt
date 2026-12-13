@@ -62,4 +62,25 @@ object Wav {
         }
         return out
     }
+
+    /** Linear-interpolation resample of mono 16-bit PCM (used when a backup voice's rate differs). */
+    fun resample(pcm: ByteArray, from: Int, to: Int): ByteArray {
+        if (from == to || from <= 0 || to <= 0) return pcm
+        val n = pcm.size / 2
+        if (n == 0) return ByteArray(0)
+        val outN = ((n.toLong() * to) / from).toInt().coerceAtLeast(1)
+        val out = ByteArray(outN * 2)
+        fun sample(i: Int): Int = (pcm[i * 2].toInt() and 0xff) or (pcm[i * 2 + 1].toInt() shl 8)
+        for (j in 0 until outN) {
+            val pos = j.toDouble() * from / to
+            val i = pos.toInt().coerceAtMost(n - 1)
+            val frac = pos - i
+            val a = sample(i)
+            val b = sample(minOf(i + 1, n - 1))
+            val v = (a + (b - a) * frac).toInt().coerceIn(-32768, 32767)
+            out[j * 2] = v.toByte()
+            out[j * 2 + 1] = (v shr 8).toByte()
+        }
+        return out
+    }
 }

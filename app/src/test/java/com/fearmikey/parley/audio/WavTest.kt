@@ -29,4 +29,13 @@ class WavTest {
         val st = byteArrayOf(100, 0, 44, 1, -2, -1, -4, -1)
         assertArrayEquals(byteArrayOf(-56, 0, -3, -1), Wav.toMono(st, 2))
     }
+
+    @Test fun resampleChangesLengthAndKeepsLevel() {
+        val pcm = ByteArray(2000) { if (it % 2 == 0) 0x10 else 0x01 } // constant 0x0110
+        val up = Wav.resample(pcm, 16000, 24000)
+        org.junit.Assert.assertEquals(1500 * 2, up.size)
+        org.junit.Assert.assertTrue(up.withIndex().all { (i, b) -> b == (if (i % 2 == 0) 0x10 else 0x01).toByte() })
+        org.junit.Assert.assertEquals(500 * 2, Wav.resample(pcm, 22050, 11025).size)
+        org.junit.Assert.assertSame(pcm, Wav.resample(pcm, 24000, 24000))
+    }
 }

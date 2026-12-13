@@ -79,6 +79,22 @@ but no streaming.
 6. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
    HttpURLConnection, JSON with org.json, decoding with MediaCodec. GPL-3.0-or-later.
 
+### TTS pipeline (phase 2)
+
+`ParleyTtsService.onSynthesizeText`: caller app (`SynthesisRequest.callerUid` -> package, recorded in
+"recent apps") -> voice (per-app override if it speaks the requested language > the app's explicit
+voice > language pick) and speed (per-app speed or the user's, times the app's rate) ->
+`TextNormalizer` (user words, then built-ins) -> `SentenceSplitter` (texts over 200 chars) -> for each
+piece: cache hit, or a server request (3 s connect timeout) streamed into the callback while the next
+piece is fetched on a background thread (Speaches: once the current piece's first audio arrives, so
+the server doesn't generate both at once; Open WebUI: right away). One `callback.start` at the first
+clip's rate; later clips with another rate are resampled. If the server is unreachable (connect
+refused/timeout, DNS, dropped connection, 502/503/504), the remaining pieces go to the backup engine
+(`BackupEngine`: `synthesizeToFile` -> WAV -> PCM into the same callback); for 20 s after such a
+failure, uncached prompts skip the server and go straight to the backup. The cache key is the
+normalized piece with whitespace collapsed and a trailing period dropped, shared with "Download
+navigation phrases" so prefetched prompts hit.
+
 ## Implementation plan
 
 ### Phase 1: working engine (this build)
@@ -96,12 +112,13 @@ but no streaming.
 - [x] JVM tests for all pure logic; emulator test against a local Speaches server
 
 ### Phase 2: daily-driver polish
-- Offline fallback: hand utterances to another installed engine (e.g. RHVoice / eSpeak) when the
-  server is unreachable and the phrase isn't cached
-- Prefetch common navigation phrases for the selected voice ("Turn left", "In 500 feet", ...)
-- Split long texts into sentences and stream the first sentence early on Open WebUI (no streaming)
+- [x] Offline fallback: hand utterances to another installed engine (backup voice, user's choice in
+      More voice options) when the server is unreachable and the phrase isn't cached
+- [x] Prefetch common navigation phrases for the selected voice ("Download navigation phrases", 92 prompts)
+- [x] Split long texts into sentences and stream the first sentence early (one request ahead)
+- [x] Pronunciation fixes: built-in map abbreviations + user words (`tts/TextNormalizer`)
 - Health check / last-error indicator on the setup screen; quick server switch (home vs. tailnet)
-- Per-app voice and speed overrides; pitch support where the model allows it
+- [x] Per-app voice and speed overrides; pitch support where the model allows it (pitch: not yet)
 - Translations
 
 ### Phase 3: Google parity

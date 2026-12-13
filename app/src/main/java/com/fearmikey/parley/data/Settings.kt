@@ -24,6 +24,16 @@ data class AppSettings(
     /** Names and terms sent to Whisper as its `prompt` (not supported by Open WebUI). */
     val customWords: List<String> = emptyList(),
     val cacheEnabled: Boolean = true,
+    /** Package of another installed TTS engine that speaks when the server can't be reached; "" = off. */
+    val backupEngine: String = "",
+    /** Built-in pronunciation fixes for map abbreviations ("St" -> "Street", "I-35" -> "Interstate 35"). */
+    val pronunciationBuiltIns: Boolean = true,
+    /** The user's own pronunciation fixes, applied before the built-ins. */
+    val pronunciations: List<Pronunciation> = emptyList(),
+    /** Per-app voice/speed overrides (Per-app voices screen). */
+    val appVoices: List<AppVoice> = emptyList(),
+    /** Apps that recently spoke through Parley, newest first. */
+    val recentApps: List<RecentApp> = emptyList(),
     /** Voices and models from the last successful "Connect" (used offline by the TTS engine). */
     val voices: List<TtsVoiceInfo> = emptyList(),
     val ttsModels: List<String> = emptyList(),
@@ -59,6 +69,11 @@ class SettingsStore(context: Context) {
         voiceCommands = prefs.getBoolean(K_VOICE_COMMANDS, true),
         customWords = decodeStrings(prefs.getString(K_CUSTOM_WORDS, null)),
         cacheEnabled = prefs.getBoolean(K_CACHE, true),
+        backupEngine = prefs.getString(K_BACKUP_ENGINE, "") ?: "",
+        pronunciationBuiltIns = prefs.getBoolean(K_PRON_BUILTINS, true),
+        pronunciations = TtsExtras.decodePronunciations(prefs.getString(K_PRONUNCIATIONS, null)),
+        appVoices = TtsExtras.decodeAppVoices(prefs.getString(K_APP_VOICES, null)),
+        recentApps = TtsExtras.decodeRecentApps(prefs.getString(K_RECENT_APPS, null)),
         voices = decodeVoices(prefs.getString(K_VOICES, null)),
         ttsModels = decodeStrings(prefs.getString(K_TTS_MODELS, null)),
         sttModels = decodeStrings(prefs.getString(K_STT_MODELS, null)),
@@ -82,6 +97,11 @@ class SettingsStore(context: Context) {
             putBoolean(K_VOICE_COMMANDS, next.voiceCommands)
             putString(K_CUSTOM_WORDS, JSONArray(next.customWords).toString())
             putBoolean(K_CACHE, next.cacheEnabled)
+            putString(K_BACKUP_ENGINE, next.backupEngine)
+            putBoolean(K_PRON_BUILTINS, next.pronunciationBuiltIns)
+            putString(K_PRONUNCIATIONS, TtsExtras.encodePronunciations(next.pronunciations))
+            putString(K_APP_VOICES, TtsExtras.encodeAppVoices(next.appVoices))
+            putString(K_RECENT_APPS, TtsExtras.encodeRecentApps(next.recentApps))
             putString(K_VOICES, encodeVoices(next.voices))
             putString(K_TTS_MODELS, JSONArray(next.ttsModels).toString())
             putString(K_STT_MODELS, JSONArray(next.sttModels).toString())
@@ -105,6 +125,11 @@ class SettingsStore(context: Context) {
         private const val K_VOICE_COMMANDS = "voice_commands"
         private const val K_CUSTOM_WORDS = "custom_words_json"
         private const val K_CACHE = "tts_cache"
+        private const val K_BACKUP_ENGINE = "tts_backup_engine"
+        private const val K_PRON_BUILTINS = "tts_pronunciation_builtins"
+        private const val K_PRONUNCIATIONS = "tts_pronunciations_json"
+        private const val K_APP_VOICES = "tts_app_voices_json"
+        private const val K_RECENT_APPS = "tts_recent_apps_json"
         private const val K_VOICES = "voices_json"
         private const val K_TTS_MODELS = "tts_models_json"
         private const val K_STT_MODELS = "stt_models_json"
