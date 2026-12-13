@@ -65,6 +65,7 @@ fun HomeScreen(
     ui: SetupUi,
     vm: SetupViewModel,
     onOpenServer: () -> Unit,
+    onOpenDictation: (DictationPage) -> Unit,
     onOpenVoices: () -> Unit,
     onOpenGuide: (step: Int) -> Unit,
 ) {
@@ -176,6 +177,24 @@ fun HomeScreen(
                 Picker(stringResource(R.string.language), s.sttLanguage, STT_LANGUAGES.map {
                     it to if (it.isEmpty()) auto else Locale(it).displayLanguage
                 }) { l -> vm.edit { it.copy(sttLanguage = l) } }
+                NavRow(
+                    icon = R.drawable.ic_spellcheck,
+                    title = stringResource(R.string.custom_words),
+                    subtitle = if (s.customWords.isEmpty()) stringResource(R.string.custom_words_empty_summary)
+                        else pluralStringResource(R.plurals.custom_words_count, s.customWords.size, s.customWords.size),
+                    onClick = { onOpenDictation(DictationPage.WORDS) },
+                    inCard = true,
+                )
+                val on = stringResource(R.string.dictation_on)
+                val off = stringResource(R.string.dictation_off)
+                NavRow(
+                    icon = R.drawable.ic_tune,
+                    title = stringResource(R.string.dictation_options),
+                    subtitle = stringResource(R.string.dictation_options_summary,
+                        if (s.liveText) on else off, if (s.voiceCommands) on else off),
+                    onClick = { onOpenDictation(DictationPage.OPTIONS) },
+                    inCard = true,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(onClick = vm::toggleMic, enabled = s.isConfigured && ui.micPhase != MicPhase.TRANSCRIBING) {
                         Icon(painterResource(if (ui.micPhase == MicPhase.LISTENING) R.drawable.ic_stop else R.drawable.ic_mic), null, Modifier.size(18.dp))
@@ -204,6 +223,9 @@ fun HomeScreen(
         }
     }
 }
+
+/** Voice typing sub-screens opened from the home screen. */
+enum class DictationPage { WORDS, OPTIONS }
 
 /** A tappable row with a leading badge, two lines of text and a chevron. */
 @Composable

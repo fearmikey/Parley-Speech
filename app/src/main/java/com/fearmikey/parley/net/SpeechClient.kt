@@ -66,16 +66,17 @@ class SpeechClient(private val cfg: ServerConfig) {
         }
     }
 
-    /** Uploads a WAV recording and returns the text. [language] is a Whisper code ("en") or "". */
-    fun transcribe(wav: ByteArray, model: String, language: String): String {
+    /**
+     * Uploads a WAV recording and returns the text. [language] is a Whisper code ("en") or "";
+     * [prompt] is the custom vocabulary (see [TranscriptionFields]).
+     */
+    fun transcribe(
+        wav: ByteArray, model: String, language: String, prompt: String = "", readTimeoutMs: Int = 120_000,
+    ): String {
         val form = Multipart().file("file", "speech.wav", "audio/wav", wav)
-        if (cfg.mode != ServerMode.OPEN_WEBUI) {
-            if (model.isNotEmpty()) form.field("model", model)
-            form.field("response_format", "json")
-        }
-        if (language.isNotEmpty()) form.field("language", language)
+        TranscriptionFields.build(cfg.mode, model, language, prompt).forEach { (k, v) -> form.field(k, v) }
         val bytes = form.build()
-        val conn = open(Endpoints.transcriptions(cfg), "POST", readTimeoutMs = 120_000)
+        val conn = open(Endpoints.transcriptions(cfg), "POST", readTimeoutMs = readTimeoutMs)
         conn.setRequestProperty("Content-Type", form.contentType)
         conn.setFixedLengthStreamingMode(bytes.size)
         conn.outputStream.use { it.write(bytes) }
@@ -156,5 +157,23 @@ class SpeechClient(private val cfg: ServerConfig) {
         conn.disconnect()
         val msg = Parsers.errorMessage(body) ?: conn.responseMessage ?: "HTTP $code"
         return ServerException(code, "HTTP $code: $msg")
+    }
+}
+
+/** Form fields of a transcription request per server dialect (pure, JVM-tested). */
+object TranscriptionFields {
+    /**
+     * Open WebUI reads only the file and `language` (its admin picks the model), so it gets no
+     * model, format or prompt. Speaches and OpenAI-compatible servers accept Whisper's `prompt`.
+     */
+    fun build(mode: ServerMode, model: String, language: String, prompt: String): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        if (mode != ServerMode.OPEN_WEBUI) {
+            if (model.isNotEmpty()) out += "model" to model
+            out += "response_format" to "json"
+            if (prompt.isNotBlank()) out += "prompt" to prompt.trim()
+        }
+        if (language.isNotEmpty()) out += "language" to language
+        return out
     }
 }

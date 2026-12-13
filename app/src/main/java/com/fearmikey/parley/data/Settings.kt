@@ -17,6 +17,12 @@ data class AppSettings(
     val sttModel: String = "",
     /** Whisper language code ("en"), or "" to let the server detect it. */
     val sttLanguage: String = "",
+    /** Show interim text while the user talks (re-transcribes the audio so far every ~1.3 s). */
+    val liveText: Boolean = true,
+    /** Spoken commands in the voice keyboard ("new line", "delete that", "send", "comma", ...). */
+    val voiceCommands: Boolean = true,
+    /** Names and terms sent to Whisper as its `prompt` (not supported by Open WebUI). */
+    val customWords: List<String> = emptyList(),
     val cacheEnabled: Boolean = true,
     /** Voices and models from the last successful "Connect" (used offline by the TTS engine). */
     val voices: List<TtsVoiceInfo> = emptyList(),
@@ -49,6 +55,9 @@ class SettingsStore(context: Context) {
         speed = prefs.getFloat(K_SPEED, 1.0f),
         sttModel = prefs.getString(K_STT_MODEL, "") ?: "",
         sttLanguage = prefs.getString(K_STT_LANG, "") ?: "",
+        liveText = prefs.getBoolean(K_LIVE_TEXT, true),
+        voiceCommands = prefs.getBoolean(K_VOICE_COMMANDS, true),
+        customWords = decodeStrings(prefs.getString(K_CUSTOM_WORDS, null)),
         cacheEnabled = prefs.getBoolean(K_CACHE, true),
         voices = decodeVoices(prefs.getString(K_VOICES, null)),
         ttsModels = decodeStrings(prefs.getString(K_TTS_MODELS, null)),
@@ -69,6 +78,9 @@ class SettingsStore(context: Context) {
             putFloat(K_SPEED, next.speed)
             putString(K_STT_MODEL, next.sttModel)
             putString(K_STT_LANG, next.sttLanguage)
+            putBoolean(K_LIVE_TEXT, next.liveText)
+            putBoolean(K_VOICE_COMMANDS, next.voiceCommands)
+            putString(K_CUSTOM_WORDS, JSONArray(next.customWords).toString())
             putBoolean(K_CACHE, next.cacheEnabled)
             putString(K_VOICES, encodeVoices(next.voices))
             putString(K_TTS_MODELS, JSONArray(next.ttsModels).toString())
@@ -89,6 +101,9 @@ class SettingsStore(context: Context) {
         private const val K_SPEED = "speed"
         private const val K_STT_MODEL = "stt_model"
         private const val K_STT_LANG = "stt_language"
+        private const val K_LIVE_TEXT = "live_text"
+        private const val K_VOICE_COMMANDS = "voice_commands"
+        private const val K_CUSTOM_WORDS = "custom_words_json"
         private const val K_CACHE = "tts_cache"
         private const val K_VOICES = "voices_json"
         private const val K_TTS_MODELS = "tts_models_json"

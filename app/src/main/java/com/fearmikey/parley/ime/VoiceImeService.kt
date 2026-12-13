@@ -19,14 +19,17 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.fearmikey.parley.R
 import com.fearmikey.parley.audio.VoiceRecorder
+import com.fearmikey.parley.parley
 import com.fearmikey.parley.stt.Dictation
+import com.fearmikey.parley.stt.PartialSchedule
 import com.fearmikey.parley.ui.MainActivity
 import kotlin.concurrent.thread
 
 /**
  * Voice typing keyboard (the Gboard voice-typing equivalent). Starts listening when shown, types
  * each utterance into the field, and keeps listening for the next one until the user stops it or
- * switches back to their keyboard.
+ * switches back to their keyboard. Shows live text while the user talks and understands spoken
+ * commands ([VoiceCommands]).
  */
 class VoiceImeService : InputMethodService() {
 
@@ -36,6 +39,10 @@ class VoiceImeService : InputMethodService() {
     private var phase = Phase.IDLE
     private var dictation: Dictation? = null
     private var continuous = true
+    /** Live text of the utterance in progress ("" = none yet). */
+    private var partial = ""
+    /** What each recent utterance typed, newest last, for "delete that". */
+    private val commits = ArrayDeque<String>()
 
     private lateinit var status: TextView
     private lateinit var mic: ImageButton
@@ -60,6 +67,9 @@ class VoiceImeService : InputMethodService() {
             textSize = 15f
             gravity = Gravity.CENTER
             setText(R.string.tap_to_speak)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            minLines = 2
             setPadding(0, 0, 0, dp(8))
         }
         root.addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -116,6 +126,7 @@ class VoiceImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         continuous = true
+        if (!restarting) commits.clear()
         if (!restarting && phase == Phase.IDLE) startListening()
     }
 
@@ -148,12 +159,16 @@ class VoiceImeService : InputMethodService() {
         status.setOnClickListener(null)
         val d = Dictation(this, silenceMs = 1_200, maxDurationMs = 120_000)
         dictation = d
+        partial = ""
         setPhase(Phase.LISTENING)
         thread(name = "parley-ime") {
             val outcome = d.run(object : Dictation.Listener {
                 override fun onLevel(db: Float) = main.post { setLevel(((db - 30f) / 40f).coerceIn(0f, 1f)) }.let {}
                 override fun onTranscribing() = main.post { setPhase(Phase.TRANSCRIBING) }.let {}
-            })
+                override fun onPartial(text: String, clipped: Boolean) = main.post {
+                    if (dictation === d) showPartial(PartialSchedule.preview(text, 90, clipped))
+                }.let {}
+            }, partials = true)
             main.post { onOutcome(d, outcome) }
         }
     }
@@ -165,8 +180,20 @@ class VoiceImeService : InputMethodService() {
         when (outcome) {
             is Dictation.Outcome.Text -> {
                 val ic = currentInputConnection ?: return
-                val before = ic.getTextBeforeCursor(64, 0)
-                ic.commitText(TextJoin.join(before, outcome.text), 1)
+                val r = if (parley.settings.load().voiceCommands) VoiceCommands.parse(outcome.text)
+                    else VoiceCommands.Result(outcome.text)
+                when (r.action) {
+                    VoiceCommands.Action.DELETE_PREVIOUS -> deletePrevious(ic)
+                    VoiceCommands.Action.SEND -> { commits.clear(); send() }
+                    VoiceCommands.Action.NONE -> {
+                        val typed = (if (r.text.isEmpty()) "" else TextJoin.join(ic.getTextBeforeCursor(64, 0), r.text)) + r.breaks
+                        if (typed.isNotEmpty()) {
+                            ic.commitText(typed, 1)
+                            commits.addLast(typed)
+                            if (commits.size > MAX_UNDO) commits.removeFirst()
+                        }
+                    }
+                }
                 if (continuous) startListening()
             }
             Dictation.Outcome.NoSpeech -> show(R.string.tap_to_speak)
@@ -188,6 +215,21 @@ class VoiceImeService : InputMethodService() {
         if (::mic.isInitialized) setPhase(Phase.IDLE)
     }
 
+    /** Removes what the previous utterance typed, if the text before the cursor is still exactly that. */
+    private fun deletePrevious(ic: android.view.inputmethod.InputConnection) {
+        val last = commits.removeLastOrNull() ?: return
+        val before = ic.getTextBeforeCursor(last.length, 0)?.toString()
+        if (before == last && ic.getSelectedText(0).isNullOrEmpty()) ic.deleteSurroundingText(last.length, 0)
+        else commits.clear() // The user edited or moved the cursor: don't guess.
+    }
+
+    private fun showPartial(text: String) {
+        partial = text
+        if (::status.isInitialized && text.isNotEmpty() && (phase == Phase.LISTENING || phase == Phase.TRANSCRIBING)) {
+            status.text = text
+        }
+    }
+
     private fun setPhase(p: Phase) {
         phase = p
         if (!::mic.isInitialized) return
@@ -196,9 +238,10 @@ class VoiceImeService : InputMethodService() {
         (halo.background as? GradientDrawable)?.setColor(color)
         mic.isEnabled = true
         when (p) {
-            Phase.IDLE -> { status.setText(R.string.tap_to_speak); setLevel(0f) }
-            Phase.LISTENING -> status.setText(R.string.listening)
-            Phase.TRANSCRIBING -> { status.setText(R.string.transcribing); setLevel(0f) }
+            Phase.IDLE -> { partial = ""; status.setText(R.string.tap_to_speak); setLevel(0f) }
+            Phase.LISTENING -> if (partial.isEmpty()) status.setText(R.string.listening) else status.text = partial
+            // Keep the live text on screen until the final text is typed.
+            Phase.TRANSCRIBING -> { if (partial.isEmpty()) status.setText(R.string.transcribing); setLevel(0f) }
         }
     }
 
@@ -225,6 +268,19 @@ class VoiceImeService : InputMethodService() {
         }
     }
 
+    /**
+     * "send": the field's own action (Send, Go, Search...), even in chat fields that ask for a
+     * plain Enter key (IME_FLAG_NO_ENTER_ACTION) so the Enter key can add lines; else Enter.
+     */
+    private fun send() {
+        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            currentInputConnection?.performEditorAction(action)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }
+    }
+
     private fun switchBack() {
         stopAll()
         val switched = if (Build.VERSION.SDK_INT >= 28) switchToPreviousInputMethod() else false
@@ -232,6 +288,10 @@ class VoiceImeService : InputMethodService() {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
             imm.showInputMethodPicker()
         }
+    }
+
+    private companion object {
+        const val MAX_UNDO = 20
     }
 
     /** Repeats an action while a key is held (delete). */

@@ -11,7 +11,8 @@ import java.util.concurrent.Executors
 
 /**
  * System speech recognizer (SpeechRecognizer). Records with end-of-speech detection, then sends the
- * utterance to the server. No partial results: the server API transcribes whole files.
+ * utterance to the server. Partial results (when the client asks with EXTRA_PARTIAL_RESULTS and
+ * live text is on) come from re-transcribing the audio so far, see [PartialSchedule].
  */
 class ParleyRecognitionService : RecognitionService() {
 
@@ -27,6 +28,7 @@ class ParleyRecognitionService : RecognitionService() {
             language = lang?.takeIf { it.isNotEmpty() },
             silenceMs = if (silence in 300..10_000) silence.toInt() else 1_500,
         )
+        val partials = intent?.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false) ?: false
         current = dictation
         worker.execute {
             val outcome = dictation.run(object : Dictation.Listener {
@@ -35,7 +37,12 @@ class ParleyRecognitionService : RecognitionService() {
                 // RecognitionListener levels run roughly -2..10.
                 override fun onLevel(db: Float) = safe { listener.rmsChanged(((db - 30f) / 4f).coerceIn(-2f, 10f)) }
                 override fun onSpeechEnd() = safe { listener.endOfSpeech() }
-            })
+                override fun onPartial(text: String, clipped: Boolean) = safe {
+                    listener.partialResults(Bundle().apply {
+                        putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text))
+                    })
+                }
+            }, partials)
             if (current !== dictation) return@execute
             current = null
             safe {

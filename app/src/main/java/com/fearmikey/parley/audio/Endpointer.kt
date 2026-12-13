@@ -35,7 +35,9 @@ class Endpointer(
     private var calibSum = 0.0
     private var calibFrames = 0
     private var speechRunMs = 0.0
-    private var silenceRunMs = 0.0
+    /** Quiet time since the last speech frame while SPEAKING (for live text pacing). */
+    var silenceRunMs = 0.0
+        private set
 
     /** Level of the last frame in dB (0..~90), for meters. */
     var lastDb = 0.0
