@@ -23,7 +23,22 @@ data class ServerConfig(
     val mode: ServerMode = ServerMode.SPEACHES,
     val baseUrl: String = "",
     val apiKey: String = "",
-)
+    /**
+     * Other addresses of the same server (e.g. the tailnet or reverse-proxy URL when [baseUrl] is
+     * the home LAN address), tried in order when the main one can't be reached. Same mode and key.
+     */
+    val backupUrls: List<String> = emptyList(),
+) {
+    /** Main address first, then the backups: trimmed, blanks and duplicates dropped. */
+    val urls: List<String>
+        get() = (listOf(baseUrl) + backupUrls).map { it.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { Endpoints.root(it, mode).lowercase() }
+
+    companion object {
+        /** Main address plus at most this many backups. */
+        const val MAX_BACKUPS = 2
+    }
+}
 
 data class TtsVoiceInfo(
     val id: String,

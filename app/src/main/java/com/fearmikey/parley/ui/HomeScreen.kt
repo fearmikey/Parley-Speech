@@ -115,7 +115,9 @@ fun HomeScreen(
                         ServerMode.OPEN_WEBUI -> R.string.mode_open_webui
                         ServerMode.OPENAI -> R.string.mode_openai
                     })
-                    "$mode  ·  ${hostOf(s.server.baseUrl)}"
+                    // With backup addresses, show which one is in use.
+                    if (s.server.urls.size > 1) "$mode  ·  ${stringResource(R.string.server_using, addressOf(usingUrl(ui)))}"
+                    else "$mode  ·  ${hostOf(s.server.baseUrl)}"
                 } else stringResource(R.string.server_not_set),
                 onClick = onOpenServer,
             )
@@ -268,6 +270,12 @@ fun NavRow(icon: Int, title: String, subtitle: String, onClick: () -> Unit, inCa
         modifier = Modifier.fillMaxWidth(),
     ) { content() }
 }
+
+/** Host and, when the URL names one, port ("192.168.1.20:8000"): tells two addresses of one host apart. */
+fun addressOf(url: String): String = runCatching {
+    val u = URI(if (url.contains("://")) url else "http://$url")
+    if (u.port > 0) "${u.host}:${u.port}" else u.host
+}.getOrNull() ?: url
 
 private fun hostOf(url: String): String =
     runCatching { URI(if (url.contains("://")) url else "http://$url").host }.getOrNull() ?: url

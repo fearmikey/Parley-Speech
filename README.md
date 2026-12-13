@@ -34,10 +34,15 @@ with Kokoro voices and faster-whisper), not to Google.
   follow them much better than distilled ones.
 - **System speech recognizer and voice input**: apps that use Android's SpeechRecognizer or the
   "Speak now" voice input intent use Parley Speech.
+- **Backup addresses**: give the server up to two more addresses (for example your Tailscale or
+  reverse-proxy address next to the home Wi-Fi one). Parley uses the one that answered last, tries the
+  next when one can't be reached, and moves back to the main address once it answers again.
+- **Read aloud**: select text in any app and choose "Read aloud" (or share text to Parley Speech) to hear
+  it in your Parley voice, whatever the phone's default engine is.
 - **Three server types**: Speaches (recommended), Open WebUI's audio API (use your Open WebUI API key;
   the admin picks the models) or any OpenAI-compatible speech API.
 - **Private by design**: no Google, no analytics, no other cloud. Text and audio go only to the server
-  you set (or, if you turn on a backup voice, to that engine on your phone). Your API key is never backed up.
+  you set (at any of its addresses) (or, if you turn on a backup voice, to that engine on your phone). Your API key is never backed up.
 
 ## Setup
 

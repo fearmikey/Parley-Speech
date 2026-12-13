@@ -3,6 +3,7 @@ package com.fearmikey.parley
 import android.app.Application
 import android.content.Context
 import com.fearmikey.parley.data.SettingsStore
+import com.fearmikey.parley.net.ServerRoute
 import com.fearmikey.parley.net.SpeechClient
 import com.fearmikey.parley.tts.TtsCache
 import java.io.File
@@ -18,6 +19,8 @@ class ParleyApp : Application() {
         super.onCreate()
         settings = SettingsStore(this)
         ttsCache = TtsCache(File(cacheDir, "tts-cache"), maxBytes = 64L * 1024 * 1024)
+        ServerRoute.restore(settings.preferredUrl)
+        ServerRoute.onPreferredChanged = { settings.preferredUrl = it }
     }
 
     /** A client for the current settings (settings can change at any time from the UI). */

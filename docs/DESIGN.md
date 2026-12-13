@@ -95,6 +95,28 @@ failure, uncached prompts skip the server and go straight to the backup. The cac
 normalized piece with whitespace collapsed and a trailing period dropped, shared with "Download
 navigation phrases" so prefetched prompts hit.
 
+### Server addresses (failover)
+
+`ServerConfig.urls` = main URL + up to two backup URLs of the same server (same mode and API key).
+Every `SpeechClient` request (TTS, STT, catalog) goes through `request()`: addresses in
+`ServerRoute.order` (the last one that answered first, then the user's order); a connect failure
+(refused, timeout, DNS, no route, TLS) or a proxy's 502/503/504 moves on to the next address. Once an
+address answered (any HTTP status), its reply stands: no retry after the body was sent. With several
+addresses the connect timeout is at most 4 s per address (TTS keeps its 3 s). While a backup is in
+use, the main address is probed in the background (`GET /v1/models`, any non-gateway reply counts) at
+most once a minute, triggered by requests, so the phone moves back to the home address. No
+ConnectivityManager callback (it would need ACCESS_NETWORK_STATE). The last address that answered is
+kept in prefs (`server_preferred_url`) so a restart doesn't begin with a dead address. Pure logic in
+`ServerSelector` (JVM-tested); the Server screen shows "Using <host> · answered <time>" and Check now.
+
+### Read aloud
+
+`tts/ReadAloudActivity` handles `ACTION_PROCESS_TEXT` (text selection menu) and `ACTION_SEND`
+text/plain (share sheet): translucent bottom card with the text preview and Stop; speaks with
+`TextToSpeech(ctx, listener, packageName)` so Parley's engine is used even when it isn't the default;
+texts over the framework limit (4000 chars) are queued in sentence-aligned chunks
+(`ReadAloudText`); finishes when the last chunk is done. Read-only: it never sets a result.
+
 ## Implementation plan
 
 ### Phase 1: working engine (this build)

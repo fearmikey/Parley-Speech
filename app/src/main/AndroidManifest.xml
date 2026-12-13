@@ -108,6 +108,26 @@
             </intent-filter>
         </activity>
 
+        <!-- "Read aloud" in other apps' text selection menu and share sheet: speaks the text with
+             Parley's engine. Read-only (never returns text). -->
+        <activity
+            android:name=".tts.ReadAloudActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/read_aloud"
+            android:theme="@style/Theme.Parley.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Voice keyboard for texting (switch to it from any keyboard's voice key). -->
         <service
             android:name=".ime.VoiceImeService"

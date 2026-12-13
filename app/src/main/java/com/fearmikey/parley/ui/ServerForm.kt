@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,17 +29,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.fearmikey.parley.R
+import com.fearmikey.parley.net.ServerConfig
 import com.fearmikey.parley.net.ServerMode
 
-/** Server type, URL, key and Connect: used by the setup guide and the server screen. */
+/**
+ * Server type, URL, key and Connect: used by the setup guide and the server screen. [showBackups]
+ * adds the backup addresses (server screen only, to keep the first-run guide short).
+ */
 @Composable
-fun ServerForm(ui: SetupUi, vm: SetupViewModel) {
+fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
     val s = ui.settings
     val ctx = LocalContext.current
     // Local field state: round-tripping every keystroke through the settings flow drops fast typing.
@@ -78,6 +86,7 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (showBackups) BackupAddresses(s.server.backupUrls, hint, vm)
         OutlinedTextField(
             value = key, onValueChange = { key = it; vm.setKey(it) }, singleLine = true,
             label = { Text(stringResource(R.string.api_key)) },
@@ -107,6 +116,36 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel) {
             StatusPill(stringResource(R.string.connected_before, pluralVoices(s.voices.size)), on = true)
         }
         if (s.voicesGuessed && s.voices.isNotEmpty()) Hint(stringResource(R.string.voices_guessed))
+    }
+}
+
+/** Up to [ServerConfig.MAX_BACKUPS] extra addresses, revealed by "Add backup address". */
+@Composable
+private fun BackupAddresses(saved: List<String>, placeholder: Int, vm: SetupViewModel) {
+    // Local list state for the same reason as the URL field (fast typing).
+    var backups by rememberSaveable { mutableStateOf(saved) }
+    fun push(next: List<String>) { backups = next; vm.setBackupUrls(next) }
+    backups.forEachIndexed { i, value ->
+        OutlinedTextField(
+            value = value, onValueChange = { v -> push(backups.toMutableList().also { it[i] = v }) }, singleLine = true,
+            label = { Text(stringResource(R.string.backup_address, i + 1)) },
+            placeholder = { Text(stringResource(placeholder)) },
+            trailingIcon = {
+                IconButton(onClick = { push(backups.toMutableList().also { it.removeAt(i) }) }) {
+                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.remove_backup_address))
+                }
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (backups.isNotEmpty()) Hint(stringResource(R.string.backup_address_hint))
+    if (backups.size < ServerConfig.MAX_BACKUPS) {
+        TextButton(onClick = { push(backups + "") }) {
+            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.add_backup_address))
+        }
     }
 }
 
