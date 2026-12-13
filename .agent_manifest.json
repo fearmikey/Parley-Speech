@@ -134,7 +134,7 @@
         "app/src/main/java/com/fearmikey/parley/tts/ReadAloudText.kt",
         "app/src/main/AndroidManifest.xml"
       ],
-      "notes": "Approved by the owner in chat. Activity for ACTION_PROCESS_TEXT and ACTION_SEND (text/plain), label @string/read_aloud ('Read aloud'), Theme.Parley.Translucent, excludeFromRecents. Reads EXTRA_PROCESS_TEXT / EXTRA_TEXT, never sets a result (read-only). TextToSpeech(applicationContext, listener, packageName) = Parley's engine; text split by ReadAloudText.chunks (pure, JVM-tested) into <= getMaxSpeechInputLength() chunks at sentence boundaries, queued; finish() on the last chunk's onDone. Compose bottom card: volume badge, 'Getting the voice ready…' / 'Reading aloud', 2-line preview (ReadAloudText.preview), Stop; tap outside = stop; errors (not set up, empty, engine error) shown with Close."
+      "notes": "Approved by the owner in chat. Activity for ACTION_PROCESS_TEXT and ACTION_SEND (text/plain), label @string/read_aloud ('Read aloud'), Theme.Parley.Translucent, excludeFromRecents, taskAffinity=\"\" (a NEW_TASK share launch must not bring MainActivity up behind the card). Reads EXTRA_PROCESS_TEXT / EXTRA_TEXT, never sets a result (read-only). TextToSpeech(applicationContext, listener, packageName) = Parley's engine; text split by ReadAloudText.chunks (pure, JVM-tested) into <= getMaxSpeechInputLength() chunks at sentence boundaries, queued; finish() on the last chunk's onDone. Compose bottom card: volume badge, 'Getting the voice ready…' / 'Reading aloud', 2-line preview (ReadAloudText.preview), Stop; tap outside = stop; errors (not set up, empty, engine error) shown with Close."
     },
     "dictation_core": {
       "files": [

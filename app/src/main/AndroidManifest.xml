@@ -109,12 +109,14 @@
         </activity>
 
         <!-- "Read aloud" in other apps' text selection menu and share sheet: speaks the text with
-             Parley's engine. Read-only (never returns text). -->
+             Parley's engine. Read-only (never returns text). No task affinity: a NEW_TASK launch
+             must not bring Parley's own screens up behind the card. -->
         <activity
             android:name=".tts.ReadAloudActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/read_aloud"
+            android:taskAffinity=""
             android:theme="@style/Theme.Parley.Translucent">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
