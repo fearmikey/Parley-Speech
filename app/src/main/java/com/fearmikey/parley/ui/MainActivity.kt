@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { HOME, GUIDE, SERVER, VOICES, PRONUNCIATION, MORE_VOICE, APP_VOICES }
+private enum class Screen { HOME, GUIDE, CUSTOM_WORDS, DICTATION_OPTIONS, SERVER, VOICES, PRONUNCIATION, MORE_VOICE, APP_VOICES }
 
 @Composable
 private fun ParleyNavigation(vm: SetupViewModel = viewModel()) {
@@ -38,12 +38,15 @@ private fun ParleyNavigation(vm: SetupViewModel = viewModel()) {
         Screen.HOME -> HomeScreen(
             ui, vm,
             onOpenServer = { screen = Screen.SERVER },
+            onOpenDictation = { screen = if (it == DictationPage.WORDS) Screen.CUSTOM_WORDS else Screen.DICTATION_OPTIONS },
             onOpenVoices = { screen = Screen.VOICES },
             onOpenGuide = { guideStep = it; screen = Screen.GUIDE },
             onOpenPronunciation = { screen = Screen.PRONUNCIATION },
             onOpenMoreVoice = { screen = Screen.MORE_VOICE },
         )
         Screen.GUIDE -> OnboardingScreen(ui, vm, guideStep) { screen = Screen.HOME }
+        Screen.CUSTOM_WORDS -> CustomWordsScreen(ui, vm) { screen = Screen.HOME }
+        Screen.DICTATION_OPTIONS -> DictationOptionsScreen(ui, vm) { screen = Screen.HOME }
         Screen.SERVER -> ServerScreen(ui, vm) { screen = Screen.HOME }
         Screen.VOICES -> VoicesScreen(ui, vm, onBack = { screen = Screen.HOME }, onOpenServer = { screen = Screen.SERVER })
         Screen.PRONUNCIATION -> PronunciationScreen(ui, vm) { screen = Screen.HOME }

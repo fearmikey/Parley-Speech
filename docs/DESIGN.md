@@ -64,9 +64,13 @@ but no streaming.
    reachable. Mitigated by the phrase cache for navigation (see phase 2 for an offline fallback).
 2. **Standard APIs only.** Every app that supports the system TTS engine or voice input works with
    no integration work. No accessibility-service tricks.
-3. **No partial results.** The server APIs transcribe whole files, so the recognizer returns one
-   final result after the user stops talking. Live partial text needs Speaches' realtime
-   (WebSocket/WebRTC) API: phase 3.
+3. **Live text by re-transcription.** The server APIs transcribe whole files, so live text
+   (keyboard, voice sheet, recognizer `partialResults`) re-sends the audio recorded so far: first
+   1 s after speech starts, then every 1.3 s or slower when the server is slower, one request at a
+   time, none during pauses, last 25 s only (`PartialSchedule`). Works in all three server modes;
+   the final text is still one request for the whole utterance. Setting "Show text while you talk"
+   turns it off. Speaches' realtime WebSocket was checked and not used: it only transcribes after
+   its own VAD commits a turn (no interim text), and a WebSocket client would be a new dependency.
 4. **Energy-based end-of-speech detection** (`Endpointer`): adaptive noise floor, 1.5 s silence
    (1.2 s in the keyboard), 6-8 s no-speech timeout. Simple and dependency-free; a Silero VAD would
    be more robust but adds a model file.
@@ -118,8 +122,9 @@ navigation phrases" so prefetched prompts hit.
 - Translations
 
 ### Phase 3: Google parity
-- Live partial results via Speaches realtime API (text appears while you talk)
-- Punctuation and editing voice commands in the keyboard ("new line", "delete that")
+- [x] Live text while you talk (periodic re-transcription, all server modes)
+- [x] Punctuation and editing voice commands in the keyboard ("new line", "delete that", "send")
+- [x] Custom words sent as Whisper's `prompt` (Speaches and OpenAI-compatible; Open WebUI drops it)
 - Optional on-device models (Sherpa-ONNX Kokoro/Piper + Whisper) for fully offline use, behind an
   explicit download the user starts
 - Assistant entry point (VoiceInteractionService) if there's demand

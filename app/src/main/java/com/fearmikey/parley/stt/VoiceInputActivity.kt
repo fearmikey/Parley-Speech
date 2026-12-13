@@ -59,6 +59,8 @@ class VoiceInputActivity : ComponentActivity() {
     private var phase by mutableStateOf(Phase.IDLE)
     private var level by mutableFloatStateOf(0f)
     private var message by mutableStateOf<Int?>(null)
+    /** Live text while the user talks ("" until the first interim result). */
+    private var partial by mutableStateOf("")
     private var dictation: Dictation? = null
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -85,11 +87,15 @@ class VoiceInputActivity : ComponentActivity() {
         dictation = d
         phase = Phase.LISTENING
         message = null
+        partial = ""
         thread(name = "parley-voice-input") {
             val outcome = d.run(object : Dictation.Listener {
                 override fun onLevel(db: Float) = runOnUiThread { level = ((db - 30f) / 40f).coerceIn(0f, 1f) }
                 override fun onTranscribing() = runOnUiThread { phase = Phase.TRANSCRIBING }
-            })
+                override fun onPartial(text: String, clipped: Boolean) = runOnUiThread {
+                    if (dictation === d) partial = PartialSchedule.preview(text, 240, clipped)
+                }
+            }, partials = true)
             runOnUiThread { finishWith(outcome) }
         }
     }
@@ -104,9 +110,10 @@ class VoiceInputActivity : ComponentActivity() {
                 finish()
             }
             Dictation.Outcome.Cancelled -> {}
-            Dictation.Outcome.NoSpeech -> { phase = Phase.ERROR; message = R.string.heard_nothing }
+            Dictation.Outcome.NoSpeech -> { phase = Phase.ERROR; message = R.string.heard_nothing; partial = "" }
             is Dictation.Outcome.Failed -> {
                 phase = Phase.ERROR
+                partial = ""
                 message = when (outcome.error) {
                     Dictation.Error.NOT_CONFIGURED -> R.string.not_configured
                     Dictation.Error.NO_PERMISSION -> R.string.mic_permission_needed
@@ -154,6 +161,14 @@ class VoiceInputActivity : ComponentActivity() {
                         Phase.ERROR -> stringResource(message ?: R.string.error_server)
                     }
                     Text(status, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    if (partial.isNotEmpty() && (phase == Phase.LISTENING || phase == Phase.TRANSCRIBING)) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            partial, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.height(24.dp))
                     val scale by animateFloatAsState(if (phase == Phase.LISTENING) 1f + level * 0.6f else 1f, label = "level")
                     val color = if (phase == Phase.LISTENING) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary

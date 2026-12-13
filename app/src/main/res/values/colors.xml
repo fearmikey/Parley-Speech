@@ -1,6 +1,6 @@
 <resources>
     <color name="window_background">#FFF7F9FC</color>
-    <color name="ic_launcher_background">#FF0F5C5C</color>
+    <color name="ic_launcher_background">#FF0F6B6B</color>
     <color name="ime_background">#FFECEFF3</color>
     <color name="ime_surface">#FFFFFFFF</color>
     <color name="ime_text">#FF1B1F24</color>

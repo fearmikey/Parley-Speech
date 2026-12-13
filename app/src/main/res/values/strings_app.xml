@@ -118,6 +118,32 @@
     <string name="heard">\u201c%1$s\u201d\n%2$.1f s of audio, transcribed in %3$.1f s</string>
     <string name="heard_nothing">Didn\'t hear any speech.</string>
     <string name="stt_failed">Transcription failed: %1$s</string>
+    <string name="dictation_options">Typing options</string>
+    <string name="dictation_on">on</string>
+    <string name="dictation_off">off</string>
+    <string name="dictation_options_summary">Live text %1$s · Voice commands %2$s</string>
+    <string name="live_text">Show text while you talk</string>
+    <string name="live_text_desc">Your words appear in the voice keyboard and voice input box as you speak. Parley sends the audio so far to your server about once a second, so the server does more work. The final text doesn\'t change.</string>
+    <string name="voice_commands">Voice commands</string>
+    <string name="voice_commands_desc">In the voice keyboard, say these on their own or at the end of a sentence:</string>
+    <string name="cmd_new_line">\u201cnew line\u201d, \u201cnew paragraph\u201d</string>
+    <string name="cmd_punctuation">\u201cperiod\u201d, \u201ccomma\u201d, \u201cquestion mark\u201d, \u201cexclamation point\u201d</string>
+    <string name="cmd_delete">\u201cdelete that\u201d or \u201cscratch that\u201d removes what you just said</string>
+    <string name="cmd_send">\u201csend\u201d on its own sends the message (or presses Enter)</string>
+    <string name="custom_words">Custom words</string>
+    <string name="custom_words_empty_summary">Names and terms to spell your way</string>
+    <plurals name="custom_words_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends them to the transcription model with every recording.</string>
+    <string name="custom_words_field">Add words</string>
+    <string name="custom_words_field_hint">Separate several with commas</string>
+    <string name="add">Add</string>
+    <string name="remove_word">Remove %1$s</string>
+    <string name="custom_words_none">No custom words yet.</string>
+    <string name="custom_words_open_webui">Open WebUI doesn\'t pass custom words on to its speech server, so they have no effect in Open WebUI mode.</string>
+    <string name="custom_words_model_note">Full Whisper models follow them best; distilled models (distil-whisper) mostly ignore them.</string>
     <string name="about">Parley Speech sends your text and voice only to the server you set. Nothing goes to Google or any other cloud unless you point it there.</string>
 
     <!-- Setup guide -->
