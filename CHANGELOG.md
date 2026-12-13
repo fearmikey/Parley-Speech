@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- New app icon: two overlapping speech bubbles with a sound wave, with a themed (monochrome) version.
 - System text-to-speech engine backed by a self-hosted speech server (Speaches, Open WebUI or any
   OpenAI-compatible API), with streaming speech, per-language voice selection and a phrase cache.
 - System speech recognizer, "Speak now" voice input sheet and a voice typing keyboard.

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed (monochrome) icon layer: Android tints it; the sound wave is cut out of the front bubble. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The artwork is drawn 4 units low; the group centers it vertically. -->
+    <group android:translateY="-4">
+    <path
+        android:fillColor="#FF000000" android:fillAlpha="0.5"
+        android:pathData="M30,36h28a7,7 0,0 1,7 7v14a7,7 0,0 1,-7 7H42l-8,7v-7h-4a7,7 0,0 1,-7 -7V43a7,7 0,0 1,7 -7z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M50,46h28a7,7 0,0 1,7 7v14a7,7 0,0 1,-7 7h-4v7l-8,-7H50a7,7 0,0 1,-7 -7V53a7,7 0,0 1,7 -7zM50.00,58.70a1.70,1.70 0,0 1,3.40 0V61.30a1.70,1.70 0,0 1,-3.40 0zM56.40,55.70a1.70,1.70 0,0 1,3.40 0V64.30a1.70,1.70 0,0 1,-3.40 0zM62.80,52.70a1.70,1.70 0,0 1,3.40 0V67.30a1.70,1.70 0,0 1,-3.40 0zM69.20,56.70a1.70,1.70 0,0 1,3.40 0V63.30a1.70,1.70 0,0 1,-3.40 0zM75.60,59.20a1.70,1.70 0,0 1,3.40 0V60.80a1.70,1.70 0,0 1,-3.40 0z" />
+    </group>
+</vector>
