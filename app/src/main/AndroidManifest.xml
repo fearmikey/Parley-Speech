@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Speech-to-text: voice keyboard, voice input dialog and the system recognizer. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Notices Wi-Fi / mobile data changes so the main server address is checked again right away
+         (normal permission: granted at install, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -105,6 +108,28 @@
                 <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
                 <action android:name="android.speech.action.WEB_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Read aloud" in other apps' text selection menu and share sheet: speaks the text with
+             Parley's engine. Read-only (never returns text). No task affinity: a NEW_TASK launch
+             must not bring Parley's own screens up behind the card. -->
+        <activity
+            android:name=".tts.ReadAloudActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/read_aloud"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Parley.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

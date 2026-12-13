@@ -12,6 +12,9 @@ import com.fearmikey.parley.data.AppVoice
 import com.fearmikey.parley.data.Pronunciation
 import com.fearmikey.parley.data.TtsExtras
 import com.fearmikey.parley.net.KnownVoices
+import com.fearmikey.parley.net.ServerConfig
+import com.fearmikey.parley.net.ServerRoute
+import com.fearmikey.parley.net.ServerSelector
 import com.fearmikey.parley.net.ServerMode
 import com.fearmikey.parley.net.SpeechAudio
 import com.fearmikey.parley.net.SpeechClient
@@ -47,6 +50,10 @@ data class SetupUi(
     val micLevel: Float = 0f,
     val micMessage: String? = null,
     val cacheBytes: Long = 0,
+    /** Which server address answered last (shared with the TTS engine and dictation). */
+    val route: ServerSelector.Status = ServerSelector.Status(),
+    /** "Check now" running on the server screen. */
+    val checking: Boolean = false,
 )
 
 enum class MicPhase { IDLE, LISTENING, TRANSCRIBING }
@@ -64,7 +71,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private var pending: Pair<String, String>? = null
     private var dictation: Dictation? = null
 
-    init { refreshCacheSize() }
+    init {
+        refreshCacheSize()
+        viewModelScope.launch { ServerRoute.status.collect { r -> _ui.update { it.copy(route = r) } } }
+    }
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
     private fun plural(id: Int, n: Int) = getApplication<Application>().resources.getQuantityString(id, n, n)
@@ -80,6 +90,21 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setUrl(url: String) = edit { it.copy(server = it.server.copy(baseUrl = url.trim())) }
     fun setKey(key: String) = edit { it.copy(server = it.server.copy(apiKey = key.trim())) }
+
+    /** Backup addresses as typed (blank fields are kept while editing; requests skip them). */
+    fun setBackupUrls(urls: List<String>) =
+        edit { it.copy(server = it.server.copy(backupUrls = urls.take(ServerConfig.MAX_BACKUPS).map { u -> u.trim() })) }
+
+    /** Tries each server address in order and uses the first one that answers. */
+    fun checkNow() {
+        if (_ui.value.checking) return
+        _ui.update { it.copy(checking = true) }
+        viewModelScope.launch {
+            val server = store.load().server
+            withContext(Dispatchers.IO) { ServerRoute.checkNow(server) }
+            _ui.update { it.copy(checking = false) }
+        }
+    }
 
     fun finishOnboarding() = edit { it.copy(onboarded = true) }
 

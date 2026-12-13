@@ -1,0 +1,7 @@
+• Text-to-speech engine, speech recognizer and voice typing keyboard backed by your own speech server
+• Live text, voice commands and custom words for dictation
+• Backup voice when the server can't be reached; saved navigation phrases
+• Map abbreviations read in full, your own pronunciations, per-app voices
+• Backup server addresses (e.g. home and Tailscale), switched automatically
+• Read with Parley: select text in any app to hear it
+• New app icon

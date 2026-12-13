@@ -37,6 +37,24 @@
     </plurals>
     <string name="connect_failed">Couldn\'t connect: %1$s</string>
     <string name="voices_guessed">Open WebUI didn\'t share its voice list, so these are Kokoro\'s voices. Your server accepted one, so they should all work.</string>
+    <string name="backup_address">Backup address %1$d</string>
+    <string name="add_backup_address">Add backup address</string>
+    <string name="remove_backup_address">Remove backup address</string>
+    <string name="backup_address_hint">Tried in order when the main address can\'t be reached, for example your Tailscale or proxy address. Same server type and API key.</string>
+    <string name="server_using">Using %1$s</string>
+    <string name="server_using_since">Using %1$s · answered %2$s</string>
+    <string name="server_none_answered">No address answered (%1$s)</string>
+    <string name="check_now">Check now</string>
+    <string name="checking">Checking…</string>
+    <string name="time_just_now">just now</string>
+
+    <!-- "Read aloud" in other apps' text selection menu and share sheet -->
+    <string name="read_aloud">Read with Parley</string>
+    <string name="read_aloud_loading">Getting the voice ready…</string>
+    <string name="read_aloud_speaking">Reading aloud</string>
+    <string name="read_aloud_failed">Couldn\'t read this aloud. Check the speech server in Parley Speech.</string>
+    <string name="read_aloud_not_set_up">Set up a speech server in Parley Speech first.</string>
+    <string name="read_aloud_empty">No text to read.</string>
 
     <string name="section_tts">Text-to-speech</string>
     <string name="voice">Voice</string>

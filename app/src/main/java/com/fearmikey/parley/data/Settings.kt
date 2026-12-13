@@ -54,11 +54,17 @@ class SettingsStore(context: Context) {
 
     fun load(): AppSettings = cached ?: read().also { cached = it }
 
+    /** The server address that answered last, so a restart doesn't begin with a dead address. */
+    var preferredUrl: String?
+        get() = prefs.getString(K_PREFERRED_URL, null)
+        set(value) = prefs.edit { putString(K_PREFERRED_URL, value) }
+
     private fun read(): AppSettings = AppSettings(
         server = ServerConfig(
             mode = ServerMode.fromKey(prefs.getString(K_MODE, null)),
             baseUrl = prefs.getString(K_URL, "") ?: "",
             apiKey = prefs.getString(K_KEY, "") ?: "",
+            backupUrls = decodeStrings(prefs.getString(K_BACKUP_URLS, null)),
         ),
         ttsModel = prefs.getString(K_TTS_MODEL, "") ?: "",
         ttsVoice = prefs.getString(K_TTS_VOICE, "") ?: "",
@@ -88,6 +94,7 @@ class SettingsStore(context: Context) {
             putString(K_MODE, next.server.mode.key)
             putString(K_URL, next.server.baseUrl)
             putString(K_KEY, next.server.apiKey)
+            putString(K_BACKUP_URLS, JSONArray(next.server.backupUrls).toString())
             putString(K_TTS_MODEL, next.ttsModel)
             putString(K_TTS_VOICE, next.ttsVoice)
             putFloat(K_SPEED, next.speed)
@@ -116,6 +123,9 @@ class SettingsStore(context: Context) {
         private const val K_MODE = "server_mode"
         private const val K_URL = "server_url"
         private const val K_KEY = "api_key"
+        private const val K_BACKUP_URLS = "server_backup_urls_json"
+        /** Last server address that answered (written by ServerRoute, not part of AppSettings). */
+        private const val K_PREFERRED_URL = "server_preferred_url"
         private const val K_TTS_MODEL = "tts_model"
         private const val K_TTS_VOICE = "tts_voice"
         private const val K_SPEED = "speed"

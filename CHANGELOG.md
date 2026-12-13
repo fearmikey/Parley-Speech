@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 - New app icon: two overlapping speech bubbles with a sound wave, with a themed (monochrome) version.
 - Live text: your words appear in the voice keyboard and the voice input box while you talk, and the
@@ -38,3 +40,12 @@ All notable changes to this project will be documented in this file.
 - Per-app voices: apps that spoke through Parley are listed, and each can get its own voice and speed.
 - Download navigation phrases: saves 92 common turn-by-turn prompts in the current voice and speed so
   they play instantly and without the server.
+- Backup server addresses: the Speech server screen takes up to two more addresses of the same server
+  (for example the Tailscale or reverse-proxy address next to the home one). Speech, dictation and
+  Connect use the address that answered last and try the next one when an address can't be reached
+  (connect error, timeout, DNS or a proxy's 502/503/504); while on a backup, the main address is
+  checked again at most once a minute, and right away when the phone switches networks (Wi-Fi or
+  mobile data), and used as soon as it answers. The home screen and Speech
+  server screen show which address is in use, with a Check now button.
+- Read aloud: select text in any app and choose "Read with Parley" from the text selection menu, or share
+  text to Parley Speech, to hear it in your Parley voice in a small card with Stop.
