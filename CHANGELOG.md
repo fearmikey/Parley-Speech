@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 - New app icon: two overlapping speech bubbles with a sound wave, with a themed (monochrome) version.
 - Live text: your words appear in the voice keyboard and the voice input box while you talk, and the

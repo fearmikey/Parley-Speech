@@ -2,7 +2,7 @@
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
     "last_updated": "2026-12-12",
-    "app_version": "0.1.0 (versionCode 1, unreleased)"
+    "app_version": "0.2.0 (versionCode 2, not released yet: the owner tags and signs it)"
   },
   "project": {
     "name": "Parley Speech",
@@ -47,7 +47,7 @@
       "app/proguard-rules.pro",
       "scripts/build-release.sh"
     ],
-    "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt, images/icon.png (no changelogs/screenshots yet)",
+    "fdroid_metadata": "fastlane/metadata/android/en-US/{title,short_description,full_description}.txt, images/icon.png, changelogs/<versionCode>.txt (2.txt = 0.2.0; no screenshots yet)",
     "docs": "docs/DESIGN.md (framework, server dialect table, decisions, phased plan, open questions), README.md, CHANGELOG.md"
   },
   "feature_map": {
