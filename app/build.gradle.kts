@@ -22,6 +22,10 @@ android {
             // No signingConfig: F-Droid compares against the unsigned build.
             isMinifyEnabled = true
             isShrinkResources = true
+            // Reproducible builds: don't embed the git commit hash (META-INF/version-control-info.textproto).
+            vcsInfo {
+                include = false
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
