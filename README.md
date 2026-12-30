@@ -1,4 +1,19 @@
-# Parley Speech
+<h1 align="center"><img src="docs/readme/header.svg" width="100%" alt="Parley Speech"></h1>
+
+<p align="center">
+  <a href="https://github.com/fearmikey/Parley-Speech/releases/latest"><img src="https://img.shields.io/github/v/release/fearmikey/Parley-Speech?style=flat-square&color=0F7B7B&labelColor=042F30&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-0F7B7B?style=flat-square&labelColor=042F30" alt="Android 8.0+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-0F7B7B?style=flat-square&labelColor=042F30" alt="license GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/speech%20server-yours-0F7B7B?style=flat-square&labelColor=042F30" alt="speech server yours">
+</p>
+
+<p align="center">
+  <a href="#a-short-conversation">A short conversation</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#setup">Setup</a> ·
+  <a href="#permissions">Permissions</a> ·
+  <a href="#building">Building</a>
+</p>
 
 A free and open-source replacement for Google's speech services on Android, powered by **your own
 speech server**. Parley Speech adds a system text-to-speech engine, a system speech recognizer and a voice
@@ -6,6 +21,40 @@ typing keyboard that send their work to a server you run (for example [Speaches]
 with Kokoro voices and faster-whisper), not to Google.
 
 > Independent project, not affiliated with Google. Product names are used only to describe compatibility.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="160" alt="Home"><br><sub>Home</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="160" alt="Voices"><br><sub>Voices</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="160" alt="Voice typing"><br><sub>Voice typing</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="160" alt="Typing options"><br><sub>Typing options</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="160" alt="Pronunciation"><br><sub>Pronunciation</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## A short conversation
+
+**Your phone talks.** Map shorthand is read the way a person would say it:
+
+| The app sends | Parley says |
+|---|---|
+| Turn left onto Main St | *"Turn left onto Main Street"* |
+| Take I-35 N | *"Take Interstate 35 North"* |
+| Welcome to St. Louis | *"Welcome to Saint Louis"* |
+| In 500 ft, turn left | *"In 500 feet, turn left"* |
+
+**You talk back.** The voice keyboard types what you say and follows commands:
+
+| You say | Parley |
+|---|---|
+| *"period"*, *"comma"*, *"question mark"* | adds the punctuation |
+| *"new line"*, *"new paragraph"* | moves down |
+| *"delete that"* | takes it back |
+| *"send"* | sends the message |
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Features
 
@@ -44,6 +93,8 @@ with Kokoro voices and faster-whisper), not to Google.
 - **Private by design**: no Google, no analytics, no other cloud. Text and audio go only to the server
   you set (at any of its addresses) (or, if you turn on a backup voice, to that engine on your phone). Your API key is never backed up.
 
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
 ## Setup
 
 1. Run a speech server. For Speaches:
@@ -67,6 +118,8 @@ a key (for example on a private network between the two).
 For use away from home, reach the server over a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS.
 Self-signed certificates work if you install your CA in Android's settings.
 
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
 ## Permissions
 
 | Permission | Why |
@@ -80,6 +133,8 @@ Self-signed certificates work if you install your CA in Android's settings.
 
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the framework, server dialects and roadmap, and
 `.agent_manifest.json` for the code map.
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Building
 
