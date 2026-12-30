@@ -8,6 +8,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -43,6 +44,8 @@ class VoiceImeService : InputMethodService() {
     private var partial = ""
     /** What each recent utterance typed, newest last, for "delete that". */
     private val commits = ArrayDeque<String>()
+    /** A phrase dropped because the user left its field before it was typed. */
+    private val lostPhrase = LostPhrase()
 
     private lateinit var status: TextView
     private lateinit var mic: ImageButton
@@ -126,11 +129,16 @@ class VoiceImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         continuous = true
-        if (!restarting) commits.clear()
+        if (!restarting) {
+            commits.clear()
+            lostPhrase.onFieldStarted(SystemClock.elapsedRealtime())
+        }
         if (!restarting && phase == Phase.IDLE) startListening()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        // The pending phrase must not land in another field, so it's dropped: say so in the next one.
+        if (phase == Phase.TRANSCRIBING || partial.isNotEmpty()) lostPhrase.lost(SystemClock.elapsedRealtime())
         stopAll()
         super.onFinishInputView(finishingInput)
     }
@@ -142,7 +150,7 @@ class VoiceImeService : InputMethodService() {
 
     private fun onMicTapped() {
         when (phase) {
-            Phase.IDLE -> { continuous = true; startListening() }
+            Phase.IDLE -> { continuous = true; lostPhrase.clear(); startListening() }
             Phase.LISTENING -> { continuous = false; dictation?.stop() }
             Phase.TRANSCRIBING -> continuous = false
         }
@@ -164,7 +172,7 @@ class VoiceImeService : InputMethodService() {
         thread(name = "parley-ime") {
             val outcome = d.run(object : Dictation.Listener {
                 override fun onLevel(db: Float) = main.post { setLevel(((db - 30f) / 40f).coerceIn(0f, 1f)) }.let {}
-                override fun onTranscribing() = main.post { setPhase(Phase.TRANSCRIBING) }.let {}
+                override fun onTranscribing() = main.post { if (dictation === d) setPhase(Phase.TRANSCRIBING) }.let {}
                 override fun onPartial(text: String, clipped: Boolean) = main.post {
                     if (dictation === d) showPartial(PartialSchedule.preview(text, 90, clipped))
                 }.let {}
@@ -179,6 +187,7 @@ class VoiceImeService : InputMethodService() {
         setPhase(Phase.IDLE)
         when (outcome) {
             is Dictation.Outcome.Text -> {
+                lostPhrase.clear()
                 val ic = currentInputConnection ?: return
                 val r = if (parley.settings.load().voiceCommands) VoiceCommands.parse(outcome.text)
                     else VoiceCommands.Result(outcome.text)
@@ -196,7 +205,7 @@ class VoiceImeService : InputMethodService() {
                 }
                 if (continuous) startListening()
             }
-            Dictation.Outcome.NoSpeech -> show(R.string.tap_to_speak)
+            Dictation.Outcome.NoSpeech -> show(idleText())
             Dictation.Outcome.Cancelled -> {}
             is Dictation.Outcome.Failed -> show(
                 when (outcome.error) {
@@ -238,12 +247,18 @@ class VoiceImeService : InputMethodService() {
         (halo.background as? GradientDrawable)?.setColor(color)
         mic.isEnabled = true
         when (p) {
-            Phase.IDLE -> { partial = ""; status.setText(R.string.tap_to_speak); setLevel(0f) }
-            Phase.LISTENING -> if (partial.isEmpty()) status.setText(R.string.listening) else status.text = partial
+            Phase.IDLE -> { partial = ""; status.setText(idleText()); setLevel(0f) }
+            Phase.LISTENING -> when {
+                partial.isNotEmpty() -> status.text = partial
+                lostPhrase.pending -> status.setText(R.string.ime_phrase_lost_listening)
+                else -> status.setText(R.string.listening)
+            }
             // Keep the live text on screen until the final text is typed.
             Phase.TRANSCRIBING -> { if (partial.isEmpty()) status.setText(R.string.transcribing); setLevel(0f) }
         }
     }
+
+    private fun idleText() = if (lostPhrase.pending) R.string.ime_phrase_lost_idle else R.string.tap_to_speak
 
     private fun setLevel(level: Float) {
         val s = 0.8f + level * 0.45f

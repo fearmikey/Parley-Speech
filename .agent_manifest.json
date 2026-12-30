@@ -1,7 +1,7 @@
 {
   "manifest_meta": {
     "purpose": "Code map for AI agents. Consult before editing; update in the same change whenever files, features, data flows, preferences, assets, native code, or build config change (see AGENTS.md).",
-    "last_updated": "2026-12-29",
+    "last_updated": "2026-12-30",
     "app_version": "0.2.0 (versionCode 2)"
   },
   "project": {
@@ -183,10 +183,11 @@
     "voice_keyboard": {
       "files": [
         "app/src/main/java/com/fearmikey/parley/ime/VoiceImeService.kt",
+        "app/src/main/java/com/fearmikey/parley/ime/LostPhrase.kt",
         "app/src/main/java/com/fearmikey/parley/ime/TextJoin.kt",
         "app/src/main/res/xml/method.xml"
       ],
-      "notes": "Programmatic views (colors ime_* with night variants). Auto-starts listening in onStartInputView, continuous: after each utterance commits text it listens again until mic tap or input finishes. Keys (rounded TextViews, labels ABC / Space / ⌫ / ⏎ with spoken content descriptions): ABC = switchToPreviousInputMethod, else IME picker; Delete repeats while held; Enter = editor action or KEYCODE_ENTER. Root view pads for the navigation-bar inset (edge-to-edge IME window on Android 15+). TextJoin adds a leading space and lowercases a mid-sentence first word (keeps I/acronyms). Without mic permission the status line opens MainActivity. Status line (2 lines min) shows live text while listening and until the final text is typed. Final text goes through VoiceCommands (see voice_commands) when enabled."
+      "notes": "Programmatic views (colors ime_* with night variants). Auto-starts listening in onStartInputView, continuous: after each utterance commits text it listens again until mic tap or input finishes. Keys (rounded TextViews, labels ABC / Space / ⌫ / ⏎ with spoken content descriptions): ABC = switchToPreviousInputMethod, else IME picker; Delete repeats while held; Enter = editor action or KEYCODE_ENTER. Root view pads for the navigation-bar inset (edge-to-edge IME window on Android 15+). TextJoin adds a leading space and lowercases a mid-sentence first word (keeps I/acronyms). Without mic permission the status line opens MainActivity. Status line (2 lines min) shows live text while listening and until the final text is typed. Final text goes through VoiceCommands (see voice_commands) when enabled. Leaving a field (onFinishInputView) cancels the current dictation, so its text never lands in another field; if that phrase was transcribing or already had live text, LostPhrase (pure, JVM-tested) keeps that fact for up to 10 s and the status line in the next field says 'Your last phrase wasn't typed' (listening and idle variants) until text arrives or the user taps the mic."
     },
     "resources": {
       "files": [
@@ -274,6 +275,7 @@
       "app/src/test/java/com/fearmikey/parley/tts/VoiceLocalesTest.kt",
       "app/src/test/java/com/fearmikey/parley/tts/TtsCacheTest.kt",
       "app/src/test/java/com/fearmikey/parley/ime/TextJoinTest.kt",
+      "app/src/test/java/com/fearmikey/parley/ime/LostPhraseTest.kt",
       "app/src/test/java/com/fearmikey/parley/stt/DictationTest.kt",
       "app/src/test/java/com/fearmikey/parley/net/KnownVoicesTest.kt",
       "app/src/test/java/com/fearmikey/parley/tts/TextNormalizerTest.kt",
