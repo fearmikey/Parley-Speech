@@ -207,9 +207,21 @@
     <string name="ime_delete_desc">Delete</string>
     <string name="ime_enter">⏎</string>
     <string name="ime_enter_desc">Enter</string>
-    <string name="ime_mic">Microphone</string>
     <string name="ime_phrase_lost_listening">Your last phrase wasn\'t typed.\nListening… say it again</string>
     <string name="ime_phrase_lost_idle">Your last phrase wasn\'t typed.\nTap the mic to say it again</string>
     <string name="error_network">Can\'t reach the speech server.</string>
     <string name="error_server">The speech server returned an error.</string>
+
+    <!-- Dictation: keyboard states, notices and errors -->
+    <string name="ime_mic_start">Start dictation</string>
+    <string name="ime_mic_stop">Stop listening</string>
+    <string name="ime_mic_cancel">Cancel transcription</string>
+    <!-- A notice above the keyboard's state, e.g. "Nothing to delete." / "Listening… speak now" -->
+    <string name="ime_notice">%1$s\n%2$s</string>
+    <string name="ime_tap_to_cancel">Transcribing…\nTap the mic again to cancel</string>
+    <string name="ime_canceled">Canceled. Nothing was typed.</string>
+    <string name="ime_nothing_to_delete">Nothing to delete.</string>
+    <string name="error_mic">Can\'t use the microphone. Another app may be using it.</string>
+    <string name="error_key">The speech server refused your API key. Check it in Parley Speech.</string>
+    <string name="error_bad_reply">That address didn\'t answer like a speech server. Check it in Parley Speech.</string>
 </resources>

@@ -60,7 +60,8 @@ class ParleyRecognitionService : RecognitionService() {
                                 Dictation.Error.NO_PERMISSION -> SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
                                 Dictation.Error.AUDIO -> SpeechRecognizer.ERROR_AUDIO
                                 Dictation.Error.NETWORK -> SpeechRecognizer.ERROR_NETWORK
-                                Dictation.Error.SERVER -> SpeechRecognizer.ERROR_SERVER
+                                Dictation.Error.SERVER, Dictation.Error.KEY, Dictation.Error.BAD_REPLY ->
+                                    SpeechRecognizer.ERROR_SERVER
                                 Dictation.Error.NOT_CONFIGURED -> SpeechRecognizer.ERROR_CLIENT
                             },
                         )

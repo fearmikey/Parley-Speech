@@ -83,6 +83,9 @@ object VoiceCommands {
         return Result(rest.trim(), breaks)
     }
 
+    /** The user named the mark that ends [utterance] ("... period"), so it isn't Whisper's own. */
+    fun endsWithMark(utterance: String): Boolean = PUNCTUATION.any { cutEnding(utterance, it.first) != null }
+
     /**
      * When [text] ends with the words [cmd] (only punctuation and spaces after them, and a word
      * boundary before), returns the text before the command; else null.

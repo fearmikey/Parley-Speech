@@ -2,6 +2,8 @@ package com.fearmikey.parley.ime
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
@@ -9,11 +11,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -42,10 +47,30 @@ class VoiceImeService : InputMethodService() {
     private var continuous = true
     /** Live text of the utterance in progress ("" = none yet). */
     private var partial = ""
+    /** The current utterance holds speech, so leaving the field now would lose words. */
+    private var spoke = false
     /** What each recent utterance typed, newest last, for "delete that". */
-    private val commits = ArrayDeque<String>()
+    private val commits = ArrayDeque<Commit>()
     /** A phrase dropped because the user left its field before it was typed. */
     private val lostPhrase = LostPhrase()
+    /** Something to tell the user above the keyboard's state ("Nothing to delete."). */
+    private var notice: Int? = null
+    /** Why the last attempt failed; shown instead of the state until the next one. */
+    private var error: Int? = null
+    /** When the user tapped the mic while the server was working; a second tap cancels. */
+    private var cancelAskedAt: Long? = null
+    /** Listening started in a password field: nothing of it may show on the keyboard. */
+    private var secret = false
+
+    // Where the user is and where the current phrase was spoken, see SameField.
+    private var box: FieldBox? = null
+    private var cursor: CursorSpot? = null
+    private var placeKnown = false
+    private var phraseField: FieldState? = null
+    /** The field restarted during a phrase; its text waits in [held] until it's clear which field this is. */
+    private var checkingField = false
+    private var held: Dictation.Outcome? = null
+    private val fieldCheckTimeout = Runnable { finishFieldCheck() }
 
     private lateinit var status: TextView
     private lateinit var mic: ImageButton
@@ -69,7 +94,6 @@ class VoiceImeService : InputMethodService() {
             setTextColor(text)
             textSize = 15f
             gravity = Gravity.CENTER
-            setText(R.string.tap_to_speak)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             minLines = 2
@@ -85,7 +109,6 @@ class VoiceImeService : InputMethodService() {
         micBox.addView(halo, FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER))
         mic = ImageButton(ctx).apply {
             setImageResource(R.drawable.ic_mic)
-            contentDescription = getString(R.string.ime_mic)
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(R.color.ime_accent)) }
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(18), dp(18), dp(18), dp(18))
@@ -104,10 +127,12 @@ class VoiceImeService : InputMethodService() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             maxLines = 1
+            // Large font settings: shrink the label instead of cutting it off.
+            setAutoSizeTextTypeUniformWithConfiguration(8, 16, 1, TypedValue.COMPLEX_UNIT_SP)
             isClickable = true
             background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(surface) }
             if (ripple != 0) foreground = getDrawable(ripple)
-            if (repeat) setOnTouchListener(RepeatListener(action)) else setOnClickListener { action() }
+            if (repeat) RepeatListener(action).attach(this) else setOnClickListener { action() }
             row.addView(this, LinearLayout.LayoutParams(0, dp(52), weight).apply { marginStart = dp(3); marginEnd = dp(3) })
         }
         key(R.string.ime_switch, R.string.ime_switch_desc, 1f, { switchBack() })
@@ -123,24 +148,107 @@ class VoiceImeService : InputMethodService() {
             v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, basePad + nav)
             insets
         }
+        // Android builds a new view after a rotation, also in the middle of a phrase.
+        render()
         return root
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        box = null
+        cursor = null
+        placeKnown = false
+        currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR)
+    }
+
+    override fun onUpdateCursorAnchorInfo(info: CursorAnchorInfo?) {
+        super.onUpdateCursorAnchorInfo(info ?: return)
+        val field = if (Build.VERSION.SDK_INT >= 33) info.editorBoundsInfo?.editorBounds?.let { RectF(it) } else null
+        val x = info.insertionMarkerHorizontal
+        // Right after a tap on another field, browsers report its cursor with the old field's box.
+        if (field != null && !x.isNaN() && !field.contains(x, info.insertionMarkerTop) && !field.contains(x, info.insertionMarkerBottom)) return
+        val points = floatArrayOf(x, info.insertionMarkerTop, x, info.insertionMarkerBottom)
+        info.matrix.mapPoints(points)
+        cursor = if (x.isNaN()) null else CursorSpot(points[0], points[1], points[3])
+        field?.let { info.matrix.mapRect(it) }
+        box = field?.let { FieldBox(it.left, it.top, it.right, it.bottom) }
+        placeKnown = true
+        if (checkingField) finishFieldCheck()
+        else phraseField?.let { if (it.box == null && it.cursor == null) phraseField = it.copy(box = box, cursor = cursor) }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        continuous = true
-        if (!restarting) {
-            commits.clear()
-            lostPhrase.onFieldStarted(SystemClock.elapsedRealtime())
+        if (restarting) {
+            // The same field again, or another field of the same web page: Android doesn't say.
+            if (phraseField != null) startFieldCheck()
+            else if (phase == Phase.LISTENING && isPassword(info) && !secret) stopAll()
+            return
         }
-        if (!restarting && phase == Phase.IDLE) startListening()
+        continuous = true
+        commits.clear()
+        notice = null
+        error = null
+        lostPhrase.onFieldStarted(SystemClock.elapsedRealtime())
+        // Passwords: listen only when asked to.
+        if (phase == Phase.IDLE && !isPassword(info)) startListening() else render()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        // Everything moves on the screen, so only the text can tell fields apart now.
+        phraseField = phraseField?.copy(box = null, cursor = null)
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         // The pending phrase must not land in another field, so it's dropped: say so in the next one.
-        if (phase == Phase.TRANSCRIBING || partial.isNotEmpty()) lostPhrase.lost(SystemClock.elapsedRealtime())
+        if (phraseInProgress) lostPhrase.lost(SystemClock.elapsedRealtime())
         stopAll()
         super.onFinishInputView(finishingInput)
+    }
+
+    private val phraseInProgress get() = phase == Phase.TRANSCRIBING || spoke || partial.isNotEmpty()
+
+    private fun fieldState(): FieldState {
+        val ic = currentInputConnection
+        val before = ic?.getTextBeforeCursor(FIELD_CHARS, 0)
+        val after = ic?.getTextAfterCursor(FIELD_CHARS, 0)
+        val text = if (before == null || after == null) null else "$before$after"
+        return FieldState(currentInputEditorInfo?.packageName, currentInputEditorInfo?.fieldId ?: 0, text, box, cursor)
+    }
+
+    private fun startFieldCheck() {
+        checkingField = true
+        main.removeCallbacks(fieldCheckTimeout)
+        if (placeKnown) finishFieldCheck() else main.postDelayed(fieldCheckTimeout, FIELD_CHECK_MS)
+    }
+
+    private fun finishFieldCheck() {
+        main.removeCallbacks(fieldCheckTimeout)
+        checkingField = false
+        val then = phraseField
+        val outcome = held
+        held = null
+        if (then == null || SameField.isSame(then, fieldState())) {
+            val d = dictation
+            if (outcome != null && d != null) onOutcome(d, outcome)
+            return
+        }
+        lostPhrase.lost(SystemClock.elapsedRealtime())
+        stopAll()
+        commits.clear()
+        if (continuous && !isPassword(currentInputEditorInfo)) startListening()
+    }
+
+    private fun isPassword(info: EditorInfo?): Boolean {
+        val type = info?.inputType ?: return false
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        return when (type and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
     }
 
     override fun onDestroy() {
@@ -150,126 +258,231 @@ class VoiceImeService : InputMethodService() {
 
     private fun onMicTapped() {
         when (phase) {
-            Phase.IDLE -> { continuous = true; lostPhrase.clear(); startListening() }
+            Phase.IDLE -> { continuous = true; notice = null; lostPhrase.clear(); startListening() }
             Phase.LISTENING -> { continuous = false; dictation?.stop() }
-            Phase.TRANSCRIBING -> continuous = false
+            // Asks first, so an impatient tap doesn't throw the words away.
+            Phase.TRANSCRIBING -> {
+                val now = SystemClock.elapsedRealtime()
+                val asked = cancelAskedAt
+                if (asked == null) {
+                    continuous = false
+                    cancelAskedAt = now
+                    render()
+                } else if (now - asked >= DOUBLE_TAP_MS) {
+                    notice = R.string.ime_canceled
+                    stopAll()
+                }
+            }
         }
     }
 
     private fun startListening() {
+        error = null
         if (!VoiceRecorder.hasPermission(this)) {
-            show(R.string.mic_permission_needed)
-            status.setOnClickListener {
-                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            fail(R.string.mic_permission_needed)
             return
         }
-        status.setOnClickListener(null)
         val d = Dictation(this, silenceMs = 1_200, maxDurationMs = 120_000)
         dictation = d
-        partial = ""
+        clearPhrase()
+        secret = isPassword(currentInputEditorInfo)
         setPhase(Phase.LISTENING)
+        val showText = !secret
         thread(name = "parley-ime") {
             val outcome = d.run(object : Dictation.Listener {
+                override fun onSpeechStart() = main.post { if (dictation === d) onSpoke() }.let {}
                 override fun onLevel(db: Float) = main.post { setLevel(((db - 30f) / 40f).coerceIn(0f, 1f)) }.let {}
-                override fun onTranscribing() = main.post { if (dictation === d) setPhase(Phase.TRANSCRIBING) }.let {}
+                override fun onTranscribing() = main.post {
+                    if (dictation === d) { if (!spoke) onSpoke(); setPhase(Phase.TRANSCRIBING) }
+                }.let {}
                 override fun onPartial(text: String, clipped: Boolean) = main.post {
                     if (dictation === d) showPartial(PartialSchedule.preview(text, 90, clipped))
                 }.let {}
-            }, partials = true)
+            }, partials = showText)
             main.post { onOutcome(d, outcome) }
         }
     }
 
+    /** The user said something: remember in which field. */
+    private fun onSpoke() {
+        spoke = true
+        phraseField = fieldState()
+    }
+
     private fun onOutcome(d: Dictation, outcome: Dictation.Outcome) {
         if (dictation !== d) return
+        if (checkingField) { held = outcome; return }
+        val spoken = spoke
         dictation = null
+        notice = null
+        clearPhrase()
         setPhase(Phase.IDLE)
         when (outcome) {
             is Dictation.Outcome.Text -> {
-                lostPhrase.clear()
-                val ic = currentInputConnection ?: return
-                val r = if (parley.settings.load().voiceCommands) VoiceCommands.parse(outcome.text)
-                    else VoiceCommands.Result(outcome.text)
-                when (r.action) {
-                    VoiceCommands.Action.DELETE_PREVIOUS -> deletePrevious(ic)
-                    VoiceCommands.Action.SEND -> { commits.clear(); send() }
-                    VoiceCommands.Action.NONE -> {
-                        val typed = (if (r.text.isEmpty()) "" else TextJoin.join(ic.getTextBeforeCursor(64, 0), r.text)) + r.breaks
-                        if (typed.isNotEmpty()) {
-                            ic.commitText(typed, 1)
-                            commits.addLast(typed)
-                            if (commits.size > MAX_UNDO) commits.removeFirst()
-                        }
-                    }
+                val ic = currentInputConnection
+                if (ic == null) {
+                    lostPhrase.lost(SystemClock.elapsedRealtime())
+                    render()
+                    return
                 }
-                if (continuous) startListening()
+                lostPhrase.clear()
+                val commands = parley.settings.load().voiceCommands
+                val r = if (commands) VoiceCommands.parse(outcome.text) else VoiceCommands.Result(outcome.text)
+                when (r.action) {
+                    VoiceCommands.Action.DELETE_PREVIOUS -> if (!deletePrevious(ic)) notice = R.string.ime_nothing_to_delete
+                    VoiceCommands.Action.SEND -> { commits.clear(); send() }
+                    VoiceCommands.Action.NONE -> type(ic, r, commands && VoiceCommands.endsWithMark(outcome.text))
+                }
+                if (continuous && !secret) startListening() else render()
             }
-            Dictation.Outcome.NoSpeech -> show(idleText())
+            Dictation.Outcome.NoSpeech -> {
+                // After a tap on Stop in silence there's nothing to explain.
+                if (spoken || continuous) notice = R.string.heard_nothing
+                render()
+            }
             Dictation.Outcome.Cancelled -> {}
-            is Dictation.Outcome.Failed -> show(
-                when (outcome.error) {
-                    Dictation.Error.NOT_CONFIGURED -> R.string.not_configured
-                    Dictation.Error.NO_PERMISSION -> R.string.mic_permission_needed
-                    Dictation.Error.NETWORK -> R.string.error_network
-                    else -> R.string.error_server
-                },
-            )
+            is Dictation.Outcome.Failed -> fail(outcome.error.message)
         }
+    }
+
+    /** Types an utterance at the cursor and remembers it for "delete that". */
+    private fun type(ic: InputConnection, r: VoiceCommands.Result, spokenMark: Boolean) {
+        val before = ic.getTextBeforeCursor(64, 0)
+        val replaced = if (ic.getSelectedText(0).isNullOrEmpty()) TextJoin.replacedByMark(before, r.text) else ""
+        val text = when {
+            r.text.isEmpty() -> ""
+            replaced.isNotEmpty() -> r.text
+            else -> {
+                // Before a line break the sentence ends here, whatever comes after.
+                val after = if (r.breaks.isEmpty()) ic.getTextAfterCursor(64, 0) else null
+                TextJoin.join(before, r.text, after, keepMark = spokenMark)
+            }
+        }
+        val typed = text + r.breaks
+        if (typed.isEmpty()) return
+        ic.beginBatchEdit()
+        if (replaced.isNotEmpty()) ic.deleteSurroundingText(replaced.length, 0)
+        ic.commitText(typed, 1)
+        ic.endBatchEdit()
+        commits.addLast(Commit(typed, replaced))
+        if (commits.size > MAX_UNDO) commits.removeFirst()
     }
 
     private fun stopAll() {
         dictation?.cancel()
         dictation = null
-        if (::mic.isInitialized) setPhase(Phase.IDLE)
+        clearPhrase()
+        setPhase(Phase.IDLE)
     }
 
-    /** Removes what the previous utterance typed, if the text before the cursor is still exactly that. */
-    private fun deletePrevious(ic: android.view.inputmethod.InputConnection) {
-        val last = commits.removeLastOrNull() ?: return
-        val before = ic.getTextBeforeCursor(last.length, 0)?.toString()
-        if (before == last && ic.getSelectedText(0).isNullOrEmpty()) ic.deleteSurroundingText(last.length, 0)
-        else commits.clear() // The user edited or moved the cursor: don't guess.
+    /** Forgets the utterance in progress (not the notice about it). */
+    private fun clearPhrase() {
+        partial = ""
+        spoke = false
+        phraseField = null
+        checkingField = false
+        held = null
+        cancelAskedAt = null
+        main.removeCallbacks(fieldCheckTimeout)
+    }
+
+    /**
+     * Removes what the previous utterance typed, if the text before the cursor is still exactly
+     * that; false when there is nothing to remove.
+     */
+    private fun deletePrevious(ic: InputConnection): Boolean {
+        val last = commits.removeLastOrNull() ?: return false
+        val before = ic.getTextBeforeCursor(last.typed.length, 0)?.toString()
+        if (before != last.typed || !ic.getSelectedText(0).isNullOrEmpty()) {
+            commits.clear() // The user edited or moved the cursor: don't guess.
+            return false
+        }
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(last.typed.length, 0)
+        if (last.replaced.isNotEmpty()) ic.commitText(last.replaced, 1)
+        ic.endBatchEdit()
+        return true
     }
 
     private fun showPartial(text: String) {
+        if (text.isEmpty()) return
         partial = text
-        if (::status.isInitialized && text.isNotEmpty() && (phase == Phase.LISTENING || phase == Phase.TRANSCRIBING)) {
-            status.text = text
-        }
+        render()
+    }
+
+    private fun fail(message: Int) {
+        error = message
+        render()
     }
 
     private fun setPhase(p: Phase) {
         phase = p
+        render()
+    }
+
+    /** Draws the state; called after every change and for a new view. */
+    private fun render() {
         if (!::mic.isInitialized) return
-        val color = getColor(if (p == Phase.LISTENING) R.color.ime_listening else R.color.ime_accent)
+        val listening = phase == Phase.LISTENING
+        val color = getColor(if (listening) R.color.ime_listening else R.color.ime_accent)
         (mic.background as? GradientDrawable)?.setColor(color)
         (halo.background as? GradientDrawable)?.setColor(color)
-        mic.isEnabled = true
-        when (p) {
-            Phase.IDLE -> { partial = ""; status.setText(idleText()); setLevel(0f) }
-            Phase.LISTENING -> when {
-                partial.isNotEmpty() -> status.text = partial
-                lostPhrase.pending -> status.setText(R.string.ime_phrase_lost_listening)
-                else -> status.setText(R.string.listening)
+        mic.contentDescription = getString(
+            when (phase) {
+                Phase.IDLE -> R.string.ime_mic_start
+                Phase.LISTENING -> R.string.ime_mic_stop
+                Phase.TRANSCRIBING -> R.string.ime_mic_cancel
+            },
+        )
+        if (!listening) setLevel(0f)
+
+        // Keep the live text on screen until the final text is typed.
+        val live = phase != Phase.IDLE && partial.isNotEmpty() && cancelAskedAt == null
+        val text = if (live) partial else stateText()
+        // Screen readers announce each new state, but not every step of the live text: they would
+        // talk over the user.
+        status.accessibilityLiveRegion = if (live) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
+        status.maxLines = if (live) 2 else 4
+        if (status.text.toString() != text) status.text = text
+
+        if (phase == Phase.IDLE && error == R.string.mic_permission_needed) {
+            status.setOnClickListener {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            // Keep the live text on screen until the final text is typed.
-            Phase.TRANSCRIBING -> { if (partial.isEmpty()) status.setText(R.string.transcribing); setLevel(0f) }
+        } else {
+            status.setOnClickListener(null)
+            status.isClickable = false
         }
     }
 
-    private fun idleText() = if (lostPhrase.pending) R.string.ime_phrase_lost_idle else R.string.tap_to_speak
+    private fun stateText(): String {
+        val first = notice
+        return when (phase) {
+            Phase.TRANSCRIBING -> getString(if (cancelAskedAt != null) R.string.ime_tap_to_cancel else R.string.transcribing)
+            Phase.LISTENING -> when {
+                lostPhrase.pending -> getString(R.string.ime_phrase_lost_listening)
+                first != null -> getString(R.string.ime_notice, getString(first), getString(R.string.listening))
+                else -> getString(R.string.listening)
+            }
+            Phase.IDLE -> when {
+                error != null -> getString(error ?: 0)
+                lostPhrase.pending -> getString(R.string.ime_phrase_lost_idle)
+                first != null -> getString(R.string.ime_notice, getString(first), getString(R.string.tap_to_speak))
+                else -> getString(R.string.tap_to_speak)
+            }
+        }
+    }
 
     private fun setLevel(level: Float) {
         val s = 0.8f + level * 0.45f
         halo.scaleX = s; halo.scaleY = s
     }
 
-    private fun show(msg: Int) { if (::status.isInitialized) status.setText(msg) }
-
     private fun deleteBack() {
         val ic = currentInputConnection ?: return
-        if (ic.getSelectedText(0).isNullOrEmpty()) ic.deleteSurroundingText(1, 0) else ic.commitText("", 1)
+        if (!ic.getSelectedText(0).isNullOrEmpty()) { ic.commitText("", 1); return }
+        val before = ic.getTextBeforeCursor(64, 0) ?: ""
+        ic.deleteSurroundingText(TextJoin.lastCharLength(before), 0)
     }
 
     private fun enter() {
@@ -305,20 +518,41 @@ class VoiceImeService : InputMethodService() {
         }
     }
 
+    /** What an utterance typed, and the mark it replaced ("Hello." + "question mark"). */
+    private class Commit(val typed: String, val replaced: String)
+
     private companion object {
         const val MAX_UNDO = 20
+        /** Text compared to recognize a field, on each side of the cursor. */
+        const val FIELD_CHARS = 500
+        /** How long to wait for a restarted field to say where it is. */
+        const val FIELD_CHECK_MS = 600L
+        const val DOUBLE_TAP_MS = 400L
     }
 
-    /** Repeats an action while a key is held (delete). */
+    /** Repeats an action while a key is held (delete); a screen reader's click runs it once. */
     private inner class RepeatListener(private val action: () -> Unit) : View.OnTouchListener {
+        private var touching = false
         private val tick = object : Runnable {
             override fun run() { action(); main.postDelayed(this, 60) }
         }
+
+        @SuppressLint("ClickableViewAccessibility")
+        fun attach(v: View) {
+            v.setOnTouchListener(this)
+            v.setOnClickListener { if (!touching) action() }
+        }
+
         override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
             when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { v.isPressed = true; action(); main.postDelayed(tick, 400) }
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true; touching = true; action(); main.postDelayed(tick, 400)
+                }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                    v.isPressed = false; main.removeCallbacks(tick); if (e.actionMasked == android.view.MotionEvent.ACTION_UP) v.performClick()
+                    v.isPressed = false
+                    main.removeCallbacks(tick)
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_UP) v.performClick()
+                    touching = false
                 }
             }
             return true

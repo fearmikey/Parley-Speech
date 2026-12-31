@@ -3,6 +3,8 @@ package com.fearmikey.parley.ime
 import com.fearmikey.parley.ime.VoiceCommands.Action
 import com.fearmikey.parley.ime.VoiceCommands.Result
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceCommandsTest {
@@ -53,6 +55,12 @@ class VoiceCommandsTest {
         assertEquals(Result(","), p("Comma."))
         assertEquals(Result("?"), p("Question mark?"))
         assertEquals(Result("!"), p("Exclamation point!"))
+    }
+
+    @Test fun knowsWhenTheUserNamedTheMark() {
+        assertTrue(VoiceCommands.endsWithMark("Hello period."))
+        assertTrue(VoiceCommands.endsWithMark("Question mark?"))
+        assertFalse(VoiceCommands.endsWithMark("Hello."))
     }
 
     @Test fun punctuationThenNewLine() {
