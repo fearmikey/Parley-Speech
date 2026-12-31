@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says
+  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word.
+
 ## [0.2.0] - 2026-12-29
 
 First public release.

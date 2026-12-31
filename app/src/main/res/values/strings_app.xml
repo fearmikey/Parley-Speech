@@ -208,6 +208,8 @@
     <string name="ime_enter">⏎</string>
     <string name="ime_enter_desc">Enter</string>
     <string name="ime_mic">Microphone</string>
+    <string name="ime_phrase_lost_listening">Your last phrase wasn\'t typed.\nListening… say it again</string>
+    <string name="ime_phrase_lost_idle">Your last phrase wasn\'t typed.\nTap the mic to say it again</string>
     <string name="error_network">Can\'t reach the speech server.</string>
     <string name="error_server">The speech server returned an error.</string>
 </resources>
