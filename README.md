@@ -73,7 +73,7 @@ with Kokoro voices and faster-whisper), not to Google.
 - **Per-app voices**: give an app (maps, a reader) its own voice or speed.
 - **Voice typing keyboard** ("Parley voice typing"): dictate messages in any app. It keeps listening
   between sentences, adds spaces and capitalization, and has space, delete, enter and a key to switch
-  back to your normal keyboard.
+  back to your normal keyboard. In password fields it waits until you tap the mic.
 - **Live text and voice commands**: your words appear while you talk (keyboard, voice input box and
   the recognizer's partial results), and the keyboard understands "new line", "new paragraph",
   "period", "comma", "question mark", "exclamation point", "delete that" and "send". Both can be

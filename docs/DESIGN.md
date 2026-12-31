@@ -72,10 +72,13 @@ but no streaming.
    turns it off. Speaches' realtime WebSocket was checked and not used: it only transcribes after
    its own VAD commits a turn (no interim text), and a WebSocket client would be a new dependency.
 4. **Energy-based end-of-speech detection** (`Endpointer`): adaptive noise floor, 1.5 s silence
-   (1.2 s in the keyboard), 6-8 s no-speech timeout. Simple and dependency-free; a Silero VAD would
+   (1.2 s in the keyboard), 6-8 s no-speech timeout. Speech that starts before the noise floor is
+   measured is recognized once the sound drops. Simple and dependency-free; a Silero VAD would
    be more robust but adds a model file.
-5. **Whisper hallucination filter.** Whisper turns silence into "Thank you." and similar; those
-   exact strings are dropped instead of typed.
+5. **Whisper hallucination filter** (`SilenceText`). Whisper turns silence into "Thank you." and
+   similar. People say those words too, so they are dropped only when the detector heard no speech.
+   A recording stopped by hand that is plain silence isn't sent at all; one with a voice too soft for
+   the detector is.
 6. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
    HttpURLConnection, JSON with org.json, decoding with MediaCodec. GPL-3.0-or-later.
 

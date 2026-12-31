@@ -207,7 +207,7 @@ class VoiceImeService : InputMethodService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         // Everything moves on the screen, so only the text can tell fields apart now.
         phraseField = phraseField?.copy(box = null, cursor = null)
-        rotated = true
+        rotated = phraseField != null
         super.onConfigurationChanged(newConfig)
     }
 
