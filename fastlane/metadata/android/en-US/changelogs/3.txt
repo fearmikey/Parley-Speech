@@ -1,0 +1,7 @@
+• Voice commands no longer eat ordinary words
+• Try again after a failed dictation
+• Short phrases like "thank you" are typed; phrases no longer land in the wrong field
+• Backup voice also covers a refused key, server errors and slow replies
+• Failed speech is reported instead of hanging
+• Clearer connection and error messages
+• Setup, large text and screen reader fixes
