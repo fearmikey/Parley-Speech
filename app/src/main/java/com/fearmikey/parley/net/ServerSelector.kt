@@ -9,16 +9,22 @@ package com.fearmikey.parley.net
  */
 class ServerSelector(private val probeIntervalMs: Long = PROBE_INTERVAL_MS) {
 
-    /** Last address that answered (any HTTP reply counts), when it happened, and the last full failure. */
-    data class Status(val url: String? = null, val okAt: Long = 0L, val failedAt: Long = 0L)
+    /**
+     * Last address that answered (any HTTP reply counts), when it happened, the last full failure,
+     * and what was wrong with the answer (null = nothing).
+     */
+    data class Status(
+        val url: String? = null, val okAt: Long = 0L, val failedAt: Long = 0L, val problem: ServerProblem? = null,
+    )
 
     private var preferred: String? = null
     private var okAt = 0L
     private var failedAt = 0L
+    private var problem: ServerProblem? = null
     private var lastProbeAt = Long.MIN_VALUE / 2
 
     @Synchronized
-    fun status() = Status(preferred, okAt, failedAt)
+    fun status() = Status(preferred, okAt, failedAt, problem)
 
     /** Restores the remembered address (e.g. after the app was restarted); no timestamp. */
     @Synchronized
@@ -36,17 +42,35 @@ class ServerSelector(private val probeIntervalMs: Long = PROBE_INTERVAL_MS) {
 
     /** [url] answered. Returns true when the preferred address changed. */
     @Synchronized
-    fun succeeded(url: String, now: Long): Boolean {
+    fun succeeded(url: String, now: Long, problem: ServerProblem? = null): Boolean {
         val changed = preferred != url
         preferred = url
-        okAt = now
+        okAt = maxOf(now, failedAt)
+        this.problem = problem
         return changed
+    }
+
+    /** Replaces the verdict on the last answer. */
+    @Synchronized
+    fun verdict(problem: ServerProblem?) {
+        this.problem = problem
+    }
+
+    /** The server settings changed: nothing has answered yet. Returns true when an address was remembered. */
+    @Synchronized
+    fun forget(): Boolean {
+        val had = preferred != null
+        preferred = null
+        okAt = 0L
+        failedAt = 0L
+        problem = null
+        return had
     }
 
     /** Every address failed to connect. */
     @Synchronized
     fun allFailed(now: Long) {
-        failedAt = now
+        failedAt = maxOf(now, okAt + 1)
     }
 
     /**

@@ -8,6 +8,26 @@ All notable changes to this project will be documented in this file.
 
 - Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says
   the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word.
+- Speech that fails before the first sound is now reported to the app that asked for it. With the server
+  down, a wrong key or a server error, the Speak button used to stay on Stop, Read with Parley kept saying
+  "Getting the voice ready…" and other apps waited forever.
+- A reply without any sound, or a web page instead of audio, counts as an error instead of silence.
+- Read with Parley keeps reading when you turn the phone, instead of starting over, and says "No text to
+  read" for text that is only emoji.
+- Backup addresses: Connect tries the next address when the main one goes down right after it was used.
+  Speech and recordings still go out only once if the server may already have them.
+- "Connected" goes away when you change the address, key or server type, or when the server stops
+  answering. The home screen and the setup guide show it too.
+- Check now says when the server refused the API key, isn't a speech server or answered with an error.
+- Connect explains problems in plain words (wrong server type, http instead of https, a web page, no
+  answer...), with the technical details one tap away.
+- A server without voices gives a warning and no longer erases your voice choice.
+- Navigation phrases: the count is right after you clear saved phrases during the download, and the
+  message says which voice and speed they are for and when you need to download them again.
+- Try a sentence says when the text is too long.
+- Servers that redirect http to https work for speech and dictation too. Your key, text and recordings
+  never follow a redirect to another server or from https to http.
+- Very long text without spaces no longer breaks an emoji in two.
 
 ## [0.2.0] - 2026-12-29
 

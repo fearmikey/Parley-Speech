@@ -2,6 +2,7 @@ package com.fearmikey.parley.tts
 
 import com.fearmikey.parley.audio.AudioDecoder
 import com.fearmikey.parley.data.AppSettings
+import com.fearmikey.parley.net.NotSpeechServerException
 import com.fearmikey.parley.net.SpeechAudio
 import com.fearmikey.parley.net.SpeechClient
 import com.fearmikey.parley.net.TtsVoiceInfo
@@ -28,6 +29,15 @@ object ServerSynth {
 
     fun normalizer(s: AppSettings) = TextNormalizer(s.pronunciationBuiltIns, s.pronunciations)
 
+    /** A reply without audio is a failure, unless [text] has nothing to say (only an emoji or "..."). */
+    fun requireAudio(text: String, pcm: ByteArray) {
+        if (pcm.isEmpty() && ReadAloudText.hasWords(text)) throw NotSpeechServerException("The reply has no audio")
+    }
+
+    /** True when [text] is saved on the phone for these settings. */
+    fun isCached(cache: TtsCache, text: String, p: VoiceParams): Boolean =
+        cache.contains(cache.key(p.model, p.voiceId, p.speed, text))
+
     /**
      * Returns [text] (already normalized) from the cache or the server, caching short phrases.
      * [track] gets the open response so another thread can close it to cancel.
@@ -51,6 +61,7 @@ object ServerSynth {
                     track(null)
                 }
             }
+        requireAudio(text, clip.pcm)
         if (useCache) cache.put(key, TtsCache.Entry(clip.sampleRate, clip.pcm))
         return clip
     }

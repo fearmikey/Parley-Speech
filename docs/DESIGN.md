@@ -100,16 +100,20 @@ navigation phrases" so prefetched prompts hit.
 `ServerConfig.urls` = main URL + up to two backup URLs of the same server (same mode and API key).
 Every `SpeechClient` request (TTS, STT, catalog) goes through `request()`: addresses in
 `ServerRoute.order` (the last one that answered first, then the user's order); a connect failure
-(refused, timeout, DNS, no route, TLS) or a proxy's 502/503/504 moves on to the next address. Once an
-address answered (any HTTP status), its reply stands: no retry after the body was sent. With several
+(refused, timeout, DNS, no route, TLS) or a proxy's 502/503/504 moves on to the next address. After
+the connection is open, a GET may still move on; a POST only when the server can't have the whole
+request (`Failover`), so speech and recordings are never sent twice. Once an address answered (any
+other HTTP status), its reply stands. Redirects are followed by `HttpCall` only on the same server or
+from http to https on the same host; the key, text and audio never go to another host. With several
 addresses the connect timeout is at most 4 s per address (TTS keeps its 3 s). While a backup is in
-use, the main address is probed in the background (`GET /v1/models`, any non-gateway reply counts) at
+use, the main address is probed in the background (`GET /v1/models`, or the voice list for Open WebUI; only a good reply counts) at
 most once a minute, triggered by requests, so the phone moves back to the home address. When the
 default network changes (ConnectivityManager default-network callback in `ParleyApp`, needs the
 normal ACCESS_NETWORK_STATE permission, approved by the owner), `ServerRoute.networkChanged` waits
-1.5 s and checks the addresses in the user's order, preferring the first that answers. The last address that answered is
+1.5 s and checks the addresses in the user's order, preferring the first that works. The last address that answered is
 kept in prefs (`server_preferred_url`) so a restart doesn't begin with a dead address. Pure logic in
-`ServerSelector` (JVM-tested); the Server screen shows "Using <host> · answered <time>" and Check now.
+`ServerSelector` (JVM-tested); the Server screen shows "Using <host> · answered <time>" or what is
+wrong (no answer, key refused, not a speech server, an error, not checked since an edit) and Check now.
 
 ### Read aloud
 

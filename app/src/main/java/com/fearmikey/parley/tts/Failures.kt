@@ -1,5 +1,7 @@
 package com.fearmikey.parley.tts
 
+import com.fearmikey.parley.net.BadAddressException
+import com.fearmikey.parley.net.RedirectException
 import com.fearmikey.parley.net.ServerException
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -22,6 +24,7 @@ object Failures {
      */
     fun isUnreachable(e: Throwable): Boolean = when (e) {
         is ServerException -> e.code in GATEWAY_CODES
+        is BadAddressException, is RedirectException -> false // wrong address in the settings
         is ConnectException, is NoRouteToHostException, is UnknownHostException, is SocketTimeoutException -> true
         is SocketException, is InterruptedIOException -> true
         is IOException -> true // e.g. "unexpected end of stream": the connection dropped

@@ -71,13 +71,17 @@ object SentenceSplitter {
         return word.lowercase() in ABBREVIATIONS
     }
 
+    /** [end], or one less when a cut there would split a character (an emoji is two chars). */
+    fun wholeCharacters(s: String, end: Int): Int =
+        if (end in 1 until s.length && s[end - 1].isHighSurrogate() && s[end].isLowSurrogate()) end - 1 else end
+
     private fun breakLong(s: String): List<String> {
         val out = mutableListOf<String>()
         var rest = s.trim()
         while (rest.length > MAX_PIECE) {
             val window = rest.substring(0, MAX_PIECE)
             var cut = listOf("; ", ": ", ", ", " – ", " — ").maxOf { window.lastIndexOf(it) }
-            cut = if (cut >= MAX_PIECE / 3) cut + 1 else window.lastIndexOf(' ').takeIf { it > 0 } ?: MAX_PIECE
+            cut = if (cut >= MAX_PIECE / 3) cut + 1 else window.lastIndexOf(' ').takeIf { it > 0 } ?: wholeCharacters(rest, MAX_PIECE)
             out += rest.substring(0, cut).trim()
             rest = rest.substring(cut).trim()
         }

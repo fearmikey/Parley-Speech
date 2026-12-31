@@ -80,6 +80,10 @@ object Parsers {
                 is JSONArray -> d.optJSONObject(0)?.optString("msg") ?: d.toString()
                 else -> o.optJSONObject("error")?.optString("message") ?: o.optString("message").ifEmpty { null }
             }
-        }.getOrNull() ?: t.take(200)
+        }.getOrNull() ?: (if (t.startsWith("<")) webPageText(t) else t).take(200).ifEmpty { null }
     }
+
+    /** The words of a proxy's or web server's error page, without its markup. */
+    private fun webPageText(html: String): String =
+        html.replace(Regex("(?is)<(style|script|head)\\b.*?</\\1>|<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
 }
