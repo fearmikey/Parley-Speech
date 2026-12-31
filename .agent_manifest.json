@@ -37,7 +37,7 @@
   "core_entry_points": {
     "application": "app/src/main/java/com/fearmikey/parley/ParleyApp.kt (SettingsStore, TtsCache 64 MB; context.parley extension; client() helper; restores/saves ServerRoute's preferred address)",
     "main_activity": "app/src/main/java/com/fearmikey/parley/ui/MainActivity.kt (Compose host and screen switcher; also the settings activity of the TTS engine, recognizer and IME, and CONFIGURE_ENGINE target)",
-    "android_manifest": "app/src/main/AndroidManifest.xml (TTS_SERVICE service + xml/tts_engine, RecognitionService + xml/recognition_service, RECOGNIZE_SPEECH/WEB_SEARCH activity, InputMethod service + xml/method with a voice subtype, TtsDataActivity for CHECK_TTS_DATA/GET_SAMPLE_TEXT/INSTALL_TTS_DATA, ReadAloudActivity for PROCESS_TEXT/SEND text/plain)",
+    "android_manifest": "app/src/main/AndroidManifest.xml (TTS_SERVICE service + xml/tts_engine, RecognitionService + xml/recognition_service, RECOGNIZE_SPEECH/WEB_SEARCH activity, InputMethod service + xml/method with a voice subtype, TtsDataActivity for CHECK_TTS_DATA/GET_SAMPLE_TEXT/INSTALL_TTS_DATA, ReadAloudActivity for PROCESS_TEXT/SEND text/plain, plus a PROCESS_TEXT filter without a type so apps whose <queries> name no type can see Parley)",
     "build_files": [
       "app/build.gradle.kts",
       "gradle/libs.versions.toml",

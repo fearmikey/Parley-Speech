@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 - Servers that redirect http to https work for speech and dictation too. Your key, text and recordings
   never follow a redirect to another server or from https to http.
 - Very long text without spaces no longer breaks an emoji in two.
+- "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
+  there, use Share and pick Parley Speech.
 
 ## [0.2.0] - 2026-12-29
 
