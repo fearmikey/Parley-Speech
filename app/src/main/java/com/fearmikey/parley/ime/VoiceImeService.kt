@@ -89,7 +89,7 @@ class VoiceImeService : InputMethodService() {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(R.color.ime_accent)) }
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            setOnClickListener { onMicTapped() }
+            setOnClickListener { if (VoiceRecorder.hasPermission(ctx)) onMicTapped() else startActivity(MainActivity.allowMicIntent(ctx)) }
         }
         micBox.addView(mic, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
         root.addView(micBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)))

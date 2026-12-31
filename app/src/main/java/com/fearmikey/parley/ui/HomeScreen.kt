@@ -1,5 +1,6 @@
 package com.fearmikey.parley.ui
 
+import android.Manifest
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +33,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +49,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,12 +82,12 @@ fun HomeScreen(
     val tick = rememberResumeTick()
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold) },
+            title = { BarTitle(stringResource(R.string.app_name), FontWeight.SemiBold) },
             actions = { TextButton(onClick = { onOpenGuide(0) }) { Text(stringResource(R.string.setup_guide)) } },
         )
     }) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -117,7 +123,7 @@ fun HomeScreen(
                     })
                     // With backup addresses, show which one is in use.
                     if (s.server.urls.size > 1) "$mode  ·  ${stringResource(R.string.server_using, addressOf(usingUrl(ui)))}"
-                    else "$mode  ·  ${hostOf(s.server.baseUrl)}"
+                    else "$mode  ·  ${addressOf(s.server.baseUrl)}"
                 } else stringResource(R.string.server_not_set),
                 onClick = onOpenServer,
             )
@@ -137,13 +143,16 @@ fun HomeScreen(
                         Text(stringResource(R.string.speed_label), Modifier.weight(1f))
                         Text("%.2f\u00d7".format(Locale.US, s.speed), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Slider(value = s.speed, onValueChange = { v -> vm.edit { it.copy(speed = (v * 20).toInt() / 20f) } }, valueRange = 0.5f..2.0f)
+                    val speedName = stringResource(R.string.speed_label)
+                    val speedNow = stringResource(R.string.speed_value, "%.2f".format(Locale.US, s.speed))
+                    Slider(value = s.speed, onValueChange = { v -> vm.edit { it.copy(speed = snapSpeed(v)) } }, valueRange = 0.5f..2.0f,
+                        modifier = Modifier.semantics { contentDescription = speedName; stateDescription = speedNow })
                 }
                 val defaultSample = stringResource(R.string.tts_sample_text)
                 var sample by rememberSaveable { mutableStateOf(defaultSample) }
                 val playing = ui.speakingVoice != null
                 OutlinedTextField(
-                    value = sample, onValueChange = { sample = it },
+                    value = sample, onValueChange = { sample = it }, maxLines = 6,
                     label = { Text(stringResource(R.string.test_text)) },
                     trailingIcon = {
                         IconButton(onClick = { if (playing) vm.stopSpeaking() else vm.speak(sample) },
@@ -154,20 +163,28 @@ fun HomeScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ui.ttsMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                HorizontalDivider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.tts_cache))
-                        Hint(stringResource(R.string.tts_cache_summary))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = s.cacheEnabled, onCheckedChange = { c -> vm.edit { it.copy(cacheEnabled = c) } })
+                val revealTts = rememberReveal(ui.ttsMessage)
+                ui.ttsMessage?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.bringIntoViewRequester(revealTts))
                 }
+                HorizontalDivider()
+                SwitchRow(stringResource(R.string.tts_cache), stringResource(R.string.tts_cache_summary), s.cacheEnabled) { c ->
+                    vm.edit { it.copy(cacheEnabled = c) }
+                }
+                // Keeps the size (and Clear) current while navigation phrases download.
+                LaunchedEffect(ui.navPrefetch?.done) { if (ui.navPrefetch?.running == true) vm.refreshCacheSize() }
                 if (ui.cacheBytes > 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Hint(stringResource(R.string.cache_size, Formatter.formatShortFileSize(ctx, ui.cacheBytes)), Modifier.weight(1f))
-                        TextButton(onClick = vm::clearCache) { Text(stringResource(R.string.clear_cache)) }
+                        var confirm by rememberSaveable { mutableStateOf(false) }
+                        TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.clear_cache)) }
+                        if (confirm) ConfirmDialog(
+                            title = stringResource(R.string.clear_cache_title),
+                            text = stringResource(R.string.clear_cache_text),
+                            confirm = stringResource(R.string.clear_cache),
+                            onConfirm = vm::clearCache,
+                        ) { confirm = false }
                     }
                 }
                 HorizontalDivider()
@@ -218,13 +235,17 @@ fun HomeScreen(
                     onClick = { onOpenDictation(DictationPage.OPTIONS) },
                     inCard = true,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = vm::toggleMic, enabled = s.isConfigured && ui.micPhase != MicPhase.TRANSCRIBING) {
+                val mic = rememberPermissionAsk(Manifest.permission.RECORD_AUDIO, onGranted = vm::toggleMic)
+                val stacked = isStacked()
+                val button = @Composable {
+                    FilledTonalButton(onClick = { if (mic.granted) vm.toggleMic() else mic.ask() },
+                        enabled = s.isConfigured && ui.micPhase != MicPhase.TRANSCRIBING) {
                         Icon(painterResource(if (ui.micPhase == MicPhase.LISTENING) R.drawable.ic_stop else R.drawable.ic_mic), null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (ui.micPhase == MicPhase.LISTENING) R.string.stop else R.string.test_mic))
                     }
-                    Spacer(Modifier.width(16.dp))
+                }
+                val status = @Composable {
                     when (ui.micPhase) {
                         MicPhase.LISTENING -> {
                             Box(Modifier.size((10 + ui.micLevel * 14).dp).background(MaterialTheme.colorScheme.error, CircleShape))
@@ -235,8 +256,29 @@ fun HomeScreen(
                         MicPhase.IDLE -> {}
                     }
                 }
+                if (stacked) {
+                    button()
+                    if (ui.micPhase != MicPhase.IDLE) Row(verticalAlignment = Alignment.CenterVertically) { status() }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        button()
+                        Spacer(Modifier.width(16.dp))
+                        status()
+                    }
+                }
+                // The answer, or why there is none, can be below the edge of the screen.
+                val revealRefused = rememberReveal(if (mic.refused) mic.blocked else null)
+                if (mic.refused) {
+                    Column(Modifier.fillMaxWidth().bringIntoViewRequester(revealRefused)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                        Text(stringResource(if (mic.blocked) R.string.mic_blocked else R.string.mic_test_needs_mic),
+                            style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = mic.ask) { Text(stringResource(if (mic.blocked) R.string.open_settings else R.string.grant)) }
+                    }
+                }
+                val revealMic = rememberReveal(ui.micMessage)
                 ui.micMessage?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth()
+                    Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(revealMic)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp)).padding(12.dp))
                 }
             }
@@ -256,10 +298,12 @@ fun NavRow(icon: Int, title: String, subtitle: String, onClick: () -> Unit, inCa
     val content = @Composable {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(if (inCard) 4.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon)
-            Spacer(Modifier.width(16.dp))
+            if (!isTight()) {
+                IconBadge(icon)
+                Spacer(Modifier.width(16.dp))
+            }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Hint(subtitle)
             }
             Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -276,6 +320,3 @@ fun addressOf(url: String): String = runCatching {
     val u = URI(if (url.contains("://")) url else "http://$url")
     if (u.port > 0) "${u.host}:${u.port}" else u.host
 }.getOrNull() ?: url
-
-private fun hostOf(url: String): String =
-    runCatching { URI(if (url.contains("://")) url else "http://$url").host }.getOrNull() ?: url

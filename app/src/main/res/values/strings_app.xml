@@ -12,14 +12,14 @@
     <string name="mode_speaches">Speaches</string>
     <string name="mode_open_webui">Open WebUI</string>
     <string name="mode_openai">Other</string>
-    <string name="mode_speaches_desc">Recommended. Talk to Speaches directly: speech starts while it\'s generated and you pick the models.</string>
+    <string name="mode_speaches_desc">Recommended. Connects straight to a Speaches server, so speech starts sooner and you can pick the models.</string>
     <string name="mode_open_webui_desc">Use Open WebUI\'s speech settings with your own API key. Its admin picks the models.</string>
-    <string name="mode_openai_desc">Any server with an OpenAI-compatible speech API.</string>
-    <string name="server_url">Server URL</string>
+    <string name="mode_openai_desc">Any other speech server that works like OpenAI\'s (an \u201cOpenAI-compatible\u201d API).</string>
+    <string name="server_url">Server address (URL)</string>
     <string name="server_url_hint_speaches">http://192.168.1.20:8000</string>
     <string name="server_url_hint_open_webui">https://ai.example.com</string>
     <string name="server_url_hint_openai">https://api.example.com/v1</string>
-    <string name="api_key">API key</string>
+    <string name="api_key">API key (the server\'s password)</string>
     <string name="api_key_hint_open_webui">In Open WebUI: Settings &gt; Account &gt; API keys</string>
     <string name="api_key_hint">Leave empty if the server has no key</string>
     <string name="connect">Connect</string>
@@ -40,7 +40,7 @@
     <string name="backup_address">Backup address %1$d</string>
     <string name="add_backup_address">Add backup address</string>
     <string name="remove_backup_address">Remove backup address</string>
-    <string name="backup_address_hint">Tried in order when the main address can\'t be reached, for example your Tailscale or proxy address. Same server type and API key.</string>
+    <string name="backup_address_hint">Used when the main address doesn\'t answer, for example away from home (a Tailscale or proxy address). Same server type and API key.</string>
     <string name="server_using">Using %1$s</string>
     <string name="server_using_since">Using %1$s · answered %2$s</string>
     <string name="server_none_answered">No address answered (%1$s)</string>
@@ -122,7 +122,7 @@
         <item quantity="one">%1$d phrase ready (%2$s saved on this phone)</item>
         <item quantity="other">%1$d phrases ready (%2$s saved on this phone)</item>
     </plurals>
-    <string name="nav_phrases_cancelled">Cancelled after %1$d of %2$d</string>
+    <string name="nav_phrases_cancelled">Canceled after %1$d of %2$d</string>
     <string name="nav_phrases_failed">Stopped after %1$d of %2$d: %3$s</string>
     <string name="nav_phrases_needs_cache">Turn on \u201cRemember spoken phrases\u201d to save them.</string>
 
@@ -154,14 +154,14 @@
         <item quantity="one">%d word</item>
         <item quantity="other">%d words</item>
     </plurals>
-    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends them to the transcription model with every recording.</string>
+    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends the list to your server with every recording, as a spelling hint.</string>
     <string name="custom_words_field">Add words</string>
     <string name="custom_words_field_hint">Separate several with commas</string>
     <string name="add">Add</string>
     <string name="remove_word">Remove %1$s</string>
     <string name="custom_words_none">No custom words yet.</string>
     <string name="custom_words_open_webui">Open WebUI doesn\'t pass custom words on to its speech server, so they have no effect in Open WebUI mode.</string>
-    <string name="custom_words_model_note">Full Whisper models follow them best; distilled models (distil-whisper) mostly ignore them.</string>
+    <string name="custom_words_model_note">How well this works depends on the server\'s speech model. Full Whisper models follow the list best. Smaller \u201cdistilled\u201d ones (distil-whisper) mostly ignore it, and a long list can make them type wrong words.</string>
     <string name="about">Parley Speech sends your text and voice only to the server you set. Nothing goes to Google or any other cloud unless you point it there.</string>
 
     <!-- Setup guide -->
@@ -173,7 +173,7 @@
     <string name="get_started">Get started</string>
     <string name="skip_for_now">Skip for now</string>
     <string name="guide_server_title">Connect your speech server</string>
-    <string name="guide_server_body">Parley Speech sends speech work to a server you run, such as Speaches or Open WebUI.</string>
+    <string name="guide_server_body">The speaking and listening happens on a computer you choose, running Speaches or Open WebUI, for example. If someone set it up for you, ask them for the server type, address and key.</string>
     <string name="guide_permissions_title">Allow access</string>
     <string name="guide_permissions_body">Parley Speech only listens while you\'re dictating.</string>
     <string name="guide_everywhere_title">Use Parley Speech everywhere</string>
@@ -185,10 +185,10 @@
     <string name="row_tts">Text-to-speech engine</string>
     <string name="row_tts_desc">Under Preferred engine, pick Parley Speech. Maps, readers and TalkBack then speak with your voice.</string>
     <string name="row_ime">Voice typing keyboard</string>
-    <string name="row_ime_desc">Turn on Parley voice typing. Switch to it with your keyboard\'s mic key or keyboard button.</string>
+    <string name="row_ime_desc">Turn on Parley voice typing. Then come back here for a button that switches to it.</string>
     <string name="row_voice_input">System voice input</string>
     <string name="row_voice_input_desc">Only for a few apps that use Android\'s built-in speech recognizer.</string>
-    <string name="voice_input_adb_intro">Most phones have no setting for this. From a computer with USB debugging on, run this once:</string>
+    <string name="voice_input_adb_intro">Most phones have no setting for this. It takes a computer with Android\'s adb tool and USB debugging turned on. Run this there once:</string>
     <string name="voice_input_adb_note">Choosing a digital assistant app later may switch it back.</string>
     <string name="learn_more">Learn more</string>
     <string name="voice_input_dialog_title">System voice input</string>
@@ -212,4 +212,22 @@
     <string name="ime_phrase_lost_idle">Your last phrase wasn\'t typed.\nTap the mic to say it again</string>
     <string name="error_network">Can\'t reach the speech server.</string>
     <string name="error_server">The speech server returned an error.</string>
+
+    <!-- Screens: permissions, switching keyboards, confirmations -->
+    <string name="mic_blocked">Android may not ask again. Tap Open settings, then Permissions, then Microphone, and allow it.</string>
+    <string name="lan_blocked">Android may not ask again. Tap Open settings, then Permissions, then Nearby devices, and allow it.</string>
+    <string name="lan_prompt_hint">Android will ask about nearby devices. Parley Speech needs that only to reach a server on your home network.</string>
+    <string name="mic_test_needs_mic">The test needs the microphone.</string>
+    <string name="keyboard_switch">Switch keyboard</string>
+    <string name="keyboard_turn_on">Turn it on in settings</string>
+    <string name="keyboard_switch_hint">To talk instead of type, tap Switch keyboard and pick Parley voice typing. Its ABC key takes you back to your usual keyboard. While you type, many phones also show a small keyboard button at the bottom of the screen that switches.</string>
+    <string name="keyboard_current">Parley voice typing is your keyboard now.</string>
+    <string name="clear_cache_title">Clear saved phrases?</string>
+    <string name="clear_cache_text">This removes every phrase saved on this phone, also the downloaded navigation phrases. They then need the server again.</string>
+    <string name="custom_words_remove_all">Remove all</string>
+    <string name="custom_words_remove_all_title">Remove all custom words?</string>
+    <plurals name="custom_words_remove_all_text">
+        <item quantity="one">This removes %d word. It can\'t be undone.</item>
+        <item quantity="other">This removes all %d words. It can\'t be undone.</item>
+    </plurals>
 </resources>

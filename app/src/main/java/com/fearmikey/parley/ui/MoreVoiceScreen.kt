@@ -43,7 +43,7 @@ fun MoreVoiceScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit, onOpenA
     val engines = remember(tick) { BackupEngine.installed(ctx) }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.more_voice_options)) },
+            title = { BarTitle(stringResource(R.string.more_voice_options)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->

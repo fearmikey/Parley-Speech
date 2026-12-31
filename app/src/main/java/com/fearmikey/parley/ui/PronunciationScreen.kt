@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -21,7 +22,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -45,24 +45,18 @@ fun PronunciationScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
     val s = ui.settings
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.pronunciation)) },
+            title = { BarTitle(stringResource(R.string.pronunciation)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Section(null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.pronunciation_builtins))
-                        Hint(stringResource(R.string.pronunciation_builtins_summary))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = s.pronunciationBuiltIns, onCheckedChange = { c -> vm.edit { it.copy(pronunciationBuiltIns = c) } })
-                }
+                SwitchRow(stringResource(R.string.pronunciation_builtins), stringResource(R.string.pronunciation_builtins_summary),
+                    s.pronunciationBuiltIns) { c -> vm.edit { it.copy(pronunciationBuiltIns = c) } }
             }
 
             Section(stringResource(R.string.pronunciation_yours)) {
@@ -96,7 +90,7 @@ fun PronunciationScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
             Section(stringResource(R.string.pronunciation_try)) {
                 val default = stringResource(R.string.pronunciation_try_default)
                 var sample by rememberSaveable { mutableStateOf(default) }
-                OutlinedTextField(value = sample, onValueChange = { sample = it }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = sample, onValueChange = { sample = it }, maxLines = 6, modifier = Modifier.fillMaxWidth())
                 val result = remember(sample, s.pronunciationBuiltIns, s.pronunciations) {
                     TextNormalizer(s.pronunciationBuiltIns, s.pronunciations).normalize(sample)
                 }

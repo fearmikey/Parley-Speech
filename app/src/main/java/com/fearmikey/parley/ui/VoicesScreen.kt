@@ -1,14 +1,17 @@
 package com.fearmikey.parley.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -24,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fearmikey.parley.R
 import com.fearmikey.parley.net.KnownVoices
@@ -59,11 +63,11 @@ fun VoicesScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit, onOpenServ
     )
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.voice)) },
+            title = { BarTitle(stringResource(R.string.voice)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().selectableGroup(), contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 16.dp)) {
             if (s.voices.isEmpty()) {
                 item {
                     Column(Modifier.padding(16.dp)) {
@@ -85,10 +89,11 @@ fun VoicesScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit, onOpenServ
                     val selected = v.id == s.ttsVoice
                     val playing = ui.speakingVoice == v.id
                     Row(
-                        Modifier.fillMaxWidth().clickable { vm.selectVoice(v.id) }.padding(start = 4.dp, end = 4.dp),
+                        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { vm.selectVoice(v.id) }.padding(start = 4.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = selected, onClick = { vm.selectVoice(v.id) })
+                        // The row is the control; the button only shows its state.
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { RadioButton(selected = selected, onClick = null) }
                         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                             Text(KnownVoices.displayName(v.id), style = MaterialTheme.typography.bodyLarge)
                             val sub = voiceSubtitle(v, withLanguage = false)

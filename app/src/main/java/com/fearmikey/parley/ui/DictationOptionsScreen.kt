@@ -14,11 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,7 +30,7 @@ fun DictationOptionsScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) 
     val s = ui.settings
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.dictation_options)) },
+            title = { BarTitle(stringResource(R.string.dictation_options)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->
@@ -40,6 +38,10 @@ fun DictationOptionsScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) 
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Section(stringResource(R.string.ime_label)) {
+                Hint(stringResource(R.string.keyboard_switch_hint))
+                KeyboardSwitch()
+            }
             Section(null) {
                 SwitchRow(stringResource(R.string.live_text), stringResource(R.string.live_text_desc), s.liveText) { c ->
                     vm.edit { it.copy(liveText = c) }
@@ -61,17 +63,5 @@ fun DictationOptionsScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) 
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SwitchRow(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title)
-            Hint(desc)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
