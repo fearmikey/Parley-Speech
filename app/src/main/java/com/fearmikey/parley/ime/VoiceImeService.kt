@@ -202,7 +202,7 @@ class VoiceImeService : InputMethodService() {
         placeKnown = true
         if (checkingField) finishFieldCheck()
         // The phrase began before the field's first report. Later ones may already be another field's.
-        else if (first && !rotated) phraseField = phraseField?.copy(box = box, cursor = cursor)
+        else if (first && !rotated) phraseField?.let { if (it.box == null && it.cursor == null) phraseField = it.copy(box = box, cursor = cursor) }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
