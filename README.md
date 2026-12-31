@@ -86,8 +86,9 @@ with Kokoro voices and faster-whisper), not to Google.
 - **Backup addresses**: give the server up to two more addresses (for example your Tailscale or
   reverse-proxy address next to the home Wi-Fi one). Parley uses the one that answered last, tries the
   next when one can't be reached, and moves back to the main address once it answers again (checked right away when the phone changes networks).
-- **Read aloud**: select text in any app and choose "Read with Parley" (or share text to Parley Speech) to hear
-  it in your Parley voice, whatever the phone's default engine is.
+- **Read aloud**: select text in most apps and choose "Read with Parley" (or share text to Parley Speech) to hear
+  it in your Parley voice, whatever the phone's default engine is. It may be behind the menu's ⋮. Apps that don't list
+  other apps' text actions won't show it; use Share there.
 - **Three server types**: Speaches (recommended), Open WebUI's audio API (use your Open WebUI API key;
   the admin picks the models) or any OpenAI-compatible speech API.
 - **Private by design**: no Google, no analytics, no other cloud. Text and audio go only to the server

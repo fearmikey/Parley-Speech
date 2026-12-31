@@ -29,6 +29,8 @@ All notable changes to this project will be documented in this file.
   shown on the keyboard.
 - Voice keyboard: the status is right after turning the phone, screen readers announce it, the mic
   button says what it does, and the key labels fit at large font sizes.
+- "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
+  there, use Share and pick Parley Speech.
 
 ## [0.2.0] - 2026-12-29
 
