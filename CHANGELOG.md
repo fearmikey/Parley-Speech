@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says
   the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word.
+- "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
+  there, use Share and pick Parley Speech.
 
 ## [0.2.0] - 2026-12-29
 
