@@ -3,7 +3,9 @@ package com.fearmikey.parley.ui
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,32 +26,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -68,11 +75,40 @@ fun rememberResumeTick(): Int {
     return tick
 }
 
+/** A runtime permission that always leads somewhere: Android's question, or the app's settings page. */
+class PermissionAsk(val granted: Boolean, val blocked: Boolean, val refused: Boolean, val ask: () -> Unit)
+
+/**
+ * Asks for [permission]; [onGranted] runs right after the user allows it. After two refusals Android
+ * answers "no" without showing anything, so from then on [PermissionAsk.ask] opens the app's settings.
+ */
+@Composable
+fun rememberPermissionAsk(permission: String, onGranted: () -> Unit = {}): PermissionAsk {
+    val ctx = LocalContext.current
+    val activity = LocalActivity.current
+    val tick = rememberResumeTick()
+    var answers by remember { mutableIntStateOf(0) } // bumps after a permission dialog
+    var refused by rememberSaveable { mutableStateOf(false) }
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        answers++
+        refused = !ok
+        blocked = !ok && activity?.shouldShowRequestPermissionRationale(permission) == false
+        if (ok) onGranted()
+    }
+    val granted = remember(tick, answers) { ctx.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED }
+    LaunchedEffect(granted) { if (granted) { refused = false; blocked = false } }
+    return PermissionAsk(granted, blocked && !granted, refused && !granted) {
+        if (blocked && !granted) SystemStatus.openAppSettings(ctx) else launcher.launch(permission)
+    }
+}
+
 /** First-run setup guide: welcome, server, permissions, system integration. */
 @Composable
 fun OnboardingScreen(ui: SetupUi, vm: SetupViewModel, startStep: Int, onExit: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(startStep) }
     val finish = { vm.finishOnboarding(); onExit() }
+    LaunchedEffect(step) { if (!ui.settings.onboarded) GuideStart.lastStep = step }
     BackHandler(enabled = step > 0 || ui.settings.onboarded) { if (step > 0) step-- else onExit() }
 
     Scaffold(bottomBar = {
@@ -93,12 +129,13 @@ fun OnboardingScreen(ui: SetupUi, vm: SetupViewModel, startStep: Int, onExit: ()
             Button(onClick = { if (step == GUIDE_STEPS - 1) finish() else step++ }) { Text(stringResource(label)) }
         }
     }) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
+        Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
             if (step > 0) {
                 LinearProgressIndicator(progress = { step / (GUIDE_STEPS - 1f) }, modifier = Modifier.fillMaxWidth())
             }
+            val scroll = key(step) { rememberScrollState() } // every page opens at its top
             Column(
-                Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when (step) {
@@ -148,21 +185,32 @@ private fun Feature(icon: Int, text: Int) {
 
 @Composable
 private fun Permissions() {
+    StepTitle(R.string.guide_permissions_title, R.string.guide_permissions_body)
+    PermissionCard(R.drawable.ic_mic, R.string.row_mic, R.string.row_mic_desc, R.string.mic_blocked, Manifest.permission.RECORD_AUDIO)
+    if (SystemStatus.needsLanPermission) {
+        PermissionCard(R.drawable.ic_wifi, R.string.row_lan, R.string.row_lan_desc, R.string.lan_blocked, SystemStatus.LOCAL_NETWORK)
+    }
+}
+
+@Composable
+private fun PermissionCard(icon: Int, title: Int, desc: Int, blockedHint: Int, permission: String) {
+    val p = rememberPermissionAsk(permission)
+    StepCard(icon, title, desc, on = p.granted, action = if (p.blocked) R.string.open_settings else R.string.grant,
+        note = if (p.blocked) stringResource(blockedHint) else null, onAction = p.ask)
+}
+
+/** Opens Android's keyboard list (or its settings while Parley's keyboard is off) and says when Parley is in use. */
+@Composable
+fun KeyboardSwitch() {
     val ctx = LocalContext.current
     val tick = rememberResumeTick()
-    var granted by remember { mutableIntStateOf(0) } // bumps after a permission dialog
-    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted++ }
-    val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted++ }
-    StepTitle(R.string.guide_permissions_title, R.string.guide_permissions_body)
-    val mic = remember(tick, granted) { SystemStatus.hasMic(ctx) }
-    StepCard(R.drawable.ic_mic, R.string.row_mic, R.string.row_mic_desc, on = mic, action = R.string.grant) {
-        askMic.launch(Manifest.permission.RECORD_AUDIO)
-    }
-    if (SystemStatus.needsLanPermission) {
-        val lan = remember(tick, granted) { SystemStatus.hasLan(ctx) }
-        StepCard(R.drawable.ic_wifi, R.string.row_lan, R.string.row_lan_desc, on = lan, action = R.string.grant) {
-            askLan.launch(SystemStatus.LOCAL_NETWORK)
-        }
+    // The keyboard list is a window over this one: re-read when it closes.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val enabled = remember(tick, focused) { SystemStatus.isImeEnabled(ctx) }
+    val current = remember(tick, focused) { SystemStatus.isImeCurrent(ctx) }
+    if (current) Text(stringResource(R.string.keyboard_current), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    FilledTonalButton(onClick = { if (enabled) SystemStatus.showKeyboardPicker(ctx) else SystemStatus.openKeyboardSettings(ctx) }) {
+        Text(stringResource(if (enabled) R.string.keyboard_switch else R.string.keyboard_turn_on))
     }
 }
 
@@ -177,7 +225,12 @@ private fun Everywhere() {
     StepCard(R.drawable.ic_volume, R.string.row_tts, R.string.row_tts_desc, on = tts, action = R.string.open_settings) {
         SystemStatus.openTtsSettings(ctx)
     }
-    StepCard(R.drawable.ic_keyboard, R.string.row_ime, R.string.row_ime_desc, on = ime, action = R.string.open_settings) {
+    StepCard(R.drawable.ic_keyboard, R.string.row_ime, R.string.row_ime_desc, on = ime, action = R.string.open_settings,
+        whenOn = {
+            Text(stringResource(R.string.keyboard_switch_hint), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyboardSwitch()
+        }) {
         SystemStatus.openKeyboardSettings(ctx)
     }
     // Android has no settings screen for the default recognizer on most phones (its "voice input"
@@ -197,8 +250,8 @@ private fun VoiceInputDialog(command: String, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.voice_input_dialog_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.voice_input_dialog_what))
                 Text(stringResource(R.string.voice_input_dialog_skip), fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.voice_input_dialog_what))
                 Text(stringResource(R.string.voice_input_adb_intro), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SelectionContainer {
@@ -206,15 +259,13 @@ private fun VoiceInputDialog(command: String, onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)).padding(10.dp))
                 }
+                TextButton(onClick = {
+                    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", command))
+                }) { Text(stringResource(R.string.copy_command)) }
                 Hint(stringResource(R.string.voice_input_adb_note))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
-        dismissButton = {
-            TextButton(onClick = {
-                ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", command))
-            }) { Text(stringResource(R.string.copy_command)) }
-        },
     )
 }
 
@@ -222,29 +273,57 @@ private fun VoiceInputDialog(command: String, onDismiss: () -> Unit) {
 @Composable
 fun StepCard(
     icon: Int, title: Int, desc: Int, on: Boolean?, action: Int, optional: Boolean = false,
+    /** Extra line above the button. */
+    note: String? = null,
+    /** Shown instead of the description and button once it's on. */
+    whenOn: (@Composable () -> Unit)? = null,
     onAction: () -> Unit,
 ) {
+    val pill = @Composable {
+        when (on) {
+            true -> StatusPill(stringResource(R.string.status_on), on = true)
+            false -> StatusPill(stringResource(if (optional) R.string.status_optional else R.string.status_off),
+                on = false, neutral = optional)
+            null -> {}
+        }
+    }
+    val details = @Composable {
+        if (on != true || whenOn == null) {
+            Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (on == null) Hint(stringResource(R.string.status_unknown))
+        if (on != true) {
+            if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onAction) { Text(stringResource(action)) }
+            }
+        } else if (whenOn != null) {
+            whenOn()
+        }
+    }
+    val padding = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (on == true) 16.dp else 4.dp)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (on == true) 16.dp else 4.dp), verticalAlignment = Alignment.Top) {
-            IconBadge(icon)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    when (on) {
-                        true -> StatusPill(stringResource(R.string.status_on), on = true)
-                        false -> StatusPill(stringResource(if (optional) R.string.status_optional else R.string.status_off),
-                            on = false, neutral = optional)
-                        null -> {}
-                    }
+        if (isStacked()) {
+            // Large text: the icon and status get their own line, so the title keeps the full width.
+            Column(padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(icon)
+                    pill()
                 }
-                Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (on == null) Hint(stringResource(R.string.status_unknown))
-                if (on != true) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onAction) { Text(stringResource(action)) }
+                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                details()
+            }
+        } else {
+            Row(padding, verticalAlignment = Alignment.Top) {
+                IconBadge(icon)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        pill()
                     }
+                    details()
                 }
             }
         }

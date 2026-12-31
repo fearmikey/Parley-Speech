@@ -52,7 +52,7 @@ fun AppVoicesScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.app_voices)) },
+            title = { BarTitle(stringResource(R.string.app_voices)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->
@@ -82,7 +82,7 @@ fun AppVoicesScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
                 Section(null) {
                     Row(Modifier.fillMaxWidth().clickable { open = if (open == pkg) null else pkg }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Hint(stringResource(R.string.app_voice_summary, voiceText, speedText))
                         }
                         Spacer(Modifier.width(8.dp))

@@ -3,12 +3,17 @@ package com.fearmikey.parley.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -16,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -29,11 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.fearmikey.parley.R
 import com.fearmikey.parley.net.ServerConfig
@@ -51,7 +61,11 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
     var url by rememberSaveable { mutableStateOf(s.server.baseUrl) }
     var key by rememberSaveable { mutableStateOf(s.server.apiKey) }
     val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.connect() }
-    val connect = { if (!SystemStatus.hasLan(ctx)) askLan.launch(SystemStatus.LOCAL_NETWORK) else vm.connect() }
+    val focus = LocalFocusManager.current
+    val connect = {
+        focus.clearFocus() // closes the keyboard, which would cover the result
+        if (!SystemStatus.hasLan(ctx)) askLan.launch(SystemStatus.LOCAL_NETWORK) else vm.connect()
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val modes = listOf(
@@ -59,16 +73,7 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
             ServerMode.OPEN_WEBUI to R.string.mode_open_webui,
             ServerMode.OPENAI to R.string.mode_openai,
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { i, (mode, label) ->
-                SegmentedButton(
-                    selected = s.server.mode == mode,
-                    onClick = { vm.setMode(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                    icon = {},
-                ) { Text(stringResource(label), maxLines = 1) }
-            }
-        }
+        ServerTypes(modes.map { it.first to stringResource(it.second) }, s.server.mode, vm::setMode)
         Hint(stringResource(when (s.server.mode) {
             ServerMode.SPEACHES -> R.string.mode_speaches_desc
             ServerMode.OPEN_WEBUI -> R.string.mode_open_webui_desc
@@ -97,6 +102,8 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
+        // Above the button: Android's question comes right after the tap.
+        if (SystemStatus.needsLanPermission && !SystemStatus.hasLan(ctx)) Hint(stringResource(R.string.lan_prompt_hint))
         Button(onClick = connect, enabled = !ui.connecting && s.server.baseUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             if (ui.connecting) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
@@ -106,8 +113,45 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
                 Text(stringResource(R.string.connect))
             }
         }
-        ConnectionStatus(ui)
+        val reveal = rememberReveal(ui.connectMessage)
+        Column(Modifier.bringIntoViewRequester(reveal)) { ConnectionStatus(ui) }
         if (s.voicesGuessed && s.voices.isNotEmpty()) Hint(stringResource(R.string.voices_guessed))
+    }
+}
+
+/** Server type: segments side by side, or a list when large text doesn't fit into them. */
+@Composable
+private fun ServerTypes(types: List<Pair<ServerMode, String>>, selected: ServerMode, onSelect: (ServerMode) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widest = types.maxOf { measurer.measure(it.second, style, maxLines = 1).size.width }
+        val pad = with(LocalDensity.current) { 24.dp.roundToPx() }
+        if (TextRoom.segmentsFit(constraints.maxWidth, types.size, widest, pad)) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                types.forEachIndexed { i, (mode, label) ->
+                    SegmentedButton(
+                        selected = selected == mode,
+                        onClick = { onSelect(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(i, types.size),
+                        icon = {},
+                    ) { Text(label, maxLines = 1) }
+                }
+            }
+        } else {
+            Column(Modifier.selectableGroup()) {
+                types.forEach { (mode, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected == mode, role = Role.RadioButton) { onSelect(mode) }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selected == mode, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
     }
 }
 

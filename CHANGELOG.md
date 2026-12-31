@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Improved
+### Changed
 
 - The backup voice now also speaks when the server refuses the API key, answers with an error, sends no
   speech or takes too long (5 seconds for a prompt, up to 13 for a very long sentence). It adds the reason
@@ -30,7 +30,7 @@ All notable changes to this project will be documented in this file.
 - Voice keyboard: saying "period" or "question mark" by itself replaces the mark that is already there.
 - Voice keyboard: Delete removes a whole emoji, and works from a screen reader.
 - Voice keyboard: it says when "delete that" has nothing to delete and when it heard nothing. While the
-  server is working, tap the mic twice to cancel.
+  server is working, tap the mic twice to cancel. Test microphone on the home screen has Cancel too.
 - Voice keyboard: password fields don't start listening by themselves, and what you say there isn't
   shown on the keyboard.
 - Voice keyboard: the status is right after turning the phone, screen readers announce it, the mic
@@ -64,6 +64,22 @@ All notable changes to this project will be documented in this file.
 - Very long text without spaces no longer breaks an emoji in two.
 - "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
   there, use Share and pick Parley Speech.
+- Setup: Allow did nothing after you had refused the microphone twice. It now becomes Open settings and
+  leads to the right page. Test microphone on the home screen, and the mic on the voice keyboard, lead
+  there too instead of telling you to open the app.
+- Setup and Typing options have a Switch keyboard button that opens Android's keyboard list. The old
+  text pointed to a mic key that belongs to the other keyboard.
+- Setup goes on where you were when you open Parley from Android's settings, every page starts at its
+  top, and Connect is no longer cut off above the keyboard.
+- Screen readers: the speed slider and every switch have a name, and each voice in the list is one
+  item that says whether it's selected.
+- Large text: titles, server types, dropdown values, statuses and results are no longer cut off or
+  broken inside words.
+- Results of Connect, Test microphone and Try a sentence scroll into view, and a long test sentence no
+  longer stretches the page.
+- Clearing saved phrases asks first, and custom words have Remove all.
+- The home screen shows the server's port, and the speed slider lands on the nearest step.
+- Plainer wording for the server address, API key, backup address and custom words.
 
 ## [0.2.0] - 2026-12-29
 

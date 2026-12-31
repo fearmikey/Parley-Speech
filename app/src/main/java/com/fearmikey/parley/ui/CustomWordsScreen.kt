@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -55,12 +58,12 @@ fun CustomWordsScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
     }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.custom_words)) },
+            title = { BarTitle(stringResource(R.string.custom_words)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -75,7 +78,8 @@ fun CustomWordsScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
                 }
             }
             Section(null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                val stacked = isStacked()
+                val field = @Composable { modifier: Modifier ->
                     OutlinedTextField(
                         value = input, onValueChange = { input = it },
                         label = { Text(stringResource(R.string.custom_words_field)) },
@@ -83,14 +87,35 @@ fun CustomWordsScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { add() }),
-                        modifier = Modifier.weight(1f),
+                        modifier = modifier,
                     )
-                    Spacer(Modifier.width(12.dp))
+                }
+                val button = @Composable {
                     FilledTonalButton(onClick = add, enabled = input.isNotBlank()) { Text(stringResource(R.string.add)) }
+                }
+                if (stacked) {
+                    field(Modifier.fillMaxWidth())
+                    button()
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        field(Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        button()
+                    }
                 }
                 if (s.customWords.isEmpty()) {
                     Hint(stringResource(R.string.custom_words_none))
                 } else {
+                    if (s.customWords.size > 1) {
+                        var confirm by rememberSaveable { mutableStateOf(false) }
+                        TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.custom_words_remove_all)) }
+                        if (confirm) ConfirmDialog(
+                            title = stringResource(R.string.custom_words_remove_all_title),
+                            text = pluralStringResource(R.plurals.custom_words_remove_all_text, s.customWords.size, s.customWords.size),
+                            confirm = stringResource(R.string.custom_words_remove_all),
+                            onConfirm = { vm.edit { it.copy(customWords = emptyList()) } },
+                        ) { confirm = false }
+                    }
                     Column {
                         s.customWords.forEachIndexed { i, w ->
                             if (i > 0) HorizontalDivider()

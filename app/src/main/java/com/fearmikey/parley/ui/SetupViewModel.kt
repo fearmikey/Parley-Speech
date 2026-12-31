@@ -233,7 +233,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleMic() {
         when (_ui.value.micPhase) {
             MicPhase.LISTENING -> { dictation?.stop(); return }
-            MicPhase.TRANSCRIBING -> return
+            MicPhase.TRANSCRIBING -> { dictation?.cancel(); return }
             MicPhase.IDLE -> {}
         }
         val app = getApplication<Application>()

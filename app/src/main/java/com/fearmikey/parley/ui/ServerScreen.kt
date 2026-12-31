@@ -3,6 +3,7 @@ package com.fearmikey.parley.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -31,12 +32,12 @@ import com.fearmikey.parley.R
 fun ServerScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.section_server)) },
+            title = { BarTitle(stringResource(R.string.section_server)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         )
     }) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         ) {
             ServerForm(ui, vm, showBackups = true)
             if (ui.settings.isConfigured) {
