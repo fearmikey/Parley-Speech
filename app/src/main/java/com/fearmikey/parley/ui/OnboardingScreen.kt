@@ -227,7 +227,8 @@ private fun Everywhere() {
     }
     StepCard(R.drawable.ic_keyboard, R.string.row_ime, R.string.row_ime_desc, on = ime, action = R.string.open_settings,
         whenOn = {
-            Hint(stringResource(R.string.keyboard_switch_hint))
+            Text(stringResource(R.string.keyboard_switch_hint), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             KeyboardSwitch()
         }) {
         SystemStatus.openKeyboardSettings(ctx)
@@ -274,7 +275,7 @@ fun StepCard(
     icon: Int, title: Int, desc: Int, on: Boolean?, action: Int, optional: Boolean = false,
     /** Extra line above the button. */
     note: String? = null,
-    /** Shown instead of the button once it's on. */
+    /** Shown instead of the description and button once it's on. */
     whenOn: (@Composable () -> Unit)? = null,
     onAction: () -> Unit,
 ) {
@@ -287,7 +288,9 @@ fun StepCard(
         }
     }
     val details = @Composable {
-        Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (on != true || whenOn == null) {
+            Text(stringResource(desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (on == null) Hint(stringResource(R.string.status_unknown))
         if (on != true) {
             if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium)

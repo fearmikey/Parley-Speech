@@ -47,7 +47,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fearmikey.parley.R
@@ -75,7 +74,7 @@ fun Hint(text: String, modifier: Modifier = Modifier, color: Color = MaterialThe
 /** Top bar title that shrinks to fit one line, so large font settings don't push it under the clock. */
 @Composable
 fun BarTitle(text: String, weight: FontWeight? = null) = Text(
-    text, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    text, fontWeight = weight, maxLines = 1, softWrap = false,
     autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize, stepSize = 0.5.sp),
 )
 
