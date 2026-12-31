@@ -43,6 +43,8 @@ object SameField {
                 (near(then.box.top, now.box.top) || near(then.box.bottom, now.box.bottom))
         }
         if (sameText && now.text.orEmpty().length >= TELLING_CHARS) return true
+        // This app reports places, so without one now there is nothing to say it's the same field.
+        if ((then.box != null || then.cursor != null) && now.box == null && now.cursor == null) return false
         if (then.cursor != null && now.cursor != null) {
             val sameLine = abs(then.cursor.top - now.cursor.top) <= (then.cursor.bottom - then.cursor.top).coerceAtLeast(SLACK) / 2
             return sameLine && (!sameText || near(then.cursor.x, now.cursor.x))

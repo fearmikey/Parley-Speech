@@ -55,6 +55,13 @@ class SameFieldTest {
         assertTrue(same(f(null), f(null)))
     }
 
+    @Test fun aPlaceThatIsNoLongerReportedIsNotTrusted() {
+        assertFalse(same(f("", wide), f("")))
+        assertFalse(same(f("", cursor = at(32f, 360f)), f("")))
+        assertTrue(same(f("Hello", wide), f("Hello")))
+        assertTrue(same(f(""), f("", wide)))
+    }
+
     @Test fun anotherAppOrViewIsAnotherField() {
         assertFalse(same(f("Hello", id = 1), f("Hello", id = 2)))
         assertFalse(same(f("Hello"), f("Hello").copy(app = "other")))

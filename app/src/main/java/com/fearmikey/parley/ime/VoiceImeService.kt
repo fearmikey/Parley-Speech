@@ -235,7 +235,9 @@ class VoiceImeService : InputMethodService() {
         checkingField = true
         main.removeCallbacks(jumpTimeout)
         main.removeCallbacks(fieldCheckTimeout)
-        if (placeKnown) finishFieldCheck() else main.postDelayed(fieldCheckTimeout, FIELD_CHECK_MS)
+        val reportsPlace = phraseField?.let { it.box != null || it.cursor != null } == true
+        if (placeKnown) finishFieldCheck()
+        else main.postDelayed(fieldCheckTimeout, if (reportsPlace) PLACE_WAIT_MS else FIELD_CHECK_MS)
     }
 
     private fun finishFieldCheck() {
@@ -554,6 +556,8 @@ class VoiceImeService : InputMethodService() {
         const val FIELD_CHARS = 500
         /** How long to wait for a restarted field to say where it is. */
         const val FIELD_CHECK_MS = 600L
+        /** The same for an app that has reported places before: a slow phone can take a while. */
+        const val PLACE_WAIT_MS = 3_000L
         const val DOUBLE_TAP_MS = 400L
     }
 
