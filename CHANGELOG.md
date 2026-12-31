@@ -20,9 +20,9 @@ All notable changes to this project will be documented in this file.
 - Short phrases: "thank you", "bye" and "you" are typed when you say them, and never for silence.
   Words spoken the moment you tap the mic are no longer lost. Stopping in silence types nothing.
 - Voice keyboard: dictating into the middle of a sentence adds the missing space and leaves out the
-  extra period; no space after an opening bracket or quote; "I’m" keeps its capital.
+  extra period, and no space goes after an opening bracket or quote.
 - Voice keyboard: saying "period" or "question mark" by itself replaces the mark that is already there.
-- Voice keyboard: Delete removes a whole emoji, and works with TalkBack.
+- Voice keyboard: Delete removes a whole emoji, and works from a screen reader.
 - Voice keyboard: it says when "delete that" has nothing to delete and when it heard nothing. While the
   server is working, tap the mic twice to cancel.
 - Voice keyboard: password fields don't start listening by themselves, and what you say there isn't
