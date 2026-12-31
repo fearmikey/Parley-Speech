@@ -143,7 +143,7 @@
     <string name="live_text">Show text while you talk</string>
     <string name="live_text_desc">Your words appear in the voice keyboard and voice input box as you speak. Parley sends the audio so far to your server about once a second, so the server does more work. The final text doesn\'t change.</string>
     <string name="voice_commands">Voice commands</string>
-    <string name="voice_commands_desc">In the voice keyboard, say these on their own or at the end of a sentence:</string>
+    <string name="voice_commands_desc">In the voice keyboard, say these on their own or after a clear pause. In the middle of talking they are typed as words.</string>
     <string name="cmd_new_line">\u201cnew line\u201d, \u201cnew paragraph\u201d</string>
     <string name="cmd_punctuation">\u201cperiod\u201d, \u201ccomma\u201d, \u201cquestion mark\u201d, \u201cexclamation point\u201d</string>
     <string name="cmd_delete">\u201cdelete that\u201d or \u201cscratch that\u201d removes what you just said</string>
@@ -220,6 +220,7 @@
     <string name="ime_notice">%1$s\n%2$s</string>
     <string name="ime_tap_to_cancel">Transcribing…\nTap the mic again to cancel</string>
     <string name="ime_canceled">Canceled. Nothing was typed.</string>
+    <string name="ime_try_again">Try again</string>
     <string name="ime_nothing_to_delete">Nothing to delete.</string>
     <string name="error_mic">Can\'t use the microphone. Another app may be using it.</string>
     <string name="error_key">The speech server refused your API key. Check it in Parley Speech.</string>

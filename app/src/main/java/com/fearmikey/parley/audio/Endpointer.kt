@@ -139,6 +139,35 @@ class Endpointer(
         silenceRunMs = (frames - 2 - last).coerceAtLeast(0) * frameMs
     }
 
+    /**
+     * Where the last spoken part begins (ms) when at least [minPauseMs] of quiet comes before it,
+     * else null: "I'll be there at five ... new line".
+     */
+    fun lastPartStartMs(minPauseMs: Int): Double? {
+        if (!heardSpeech) return null
+        val threshold = max(noiseDb + speechMarginDb, minSpeechDb)
+        val frameMs = elapsedMs / frames
+        var i = frames - 1
+        var start = -1 // First frame of the part being walked through, from the end.
+        var quiet = 0
+        while (i >= 0) {
+            var j = i
+            while (j >= 0 && levels[j] >= threshold) j--
+            if ((i - j) * frameMs >= BLIP_MS) {
+                if (start >= 0 && quiet * frameMs >= minPauseMs) return (start * frameMs - LEAD_IN_MS).coerceAtLeast(0.0)
+                start = j + 1
+                quiet = 0
+                i = j
+            } else {
+                // Quiet, or a click too short to end a pause.
+                val n = maxOf(i - j, 1)
+                quiet += n
+                i -= n
+            }
+        }
+        return null
+    }
+
     private fun recentDb(): Double {
         val n = minOf(RECENT_FRAMES, frames)
         var sum = 0.0
@@ -166,6 +195,8 @@ class Endpointer(
         /** Shortest sound that counts as a word (a tap or click is shorter). */
         const val WORD_MIN_MS = 160.0
         private const val RECENT_FRAMES = 3
+        private const val BLIP_MS = 50.0
+        private const val LEAD_IN_MS = 200.0
         private const val SOFT_MARGIN_DB = 6.0
         private const val SOFT_MIN_MS = 100.0
 
