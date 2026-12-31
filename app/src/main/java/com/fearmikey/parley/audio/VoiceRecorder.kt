@@ -26,7 +26,11 @@ class VoiceRecorder(private val endpointer: Endpointer = Endpointer()) {
         fun onSpeechEnd() {}
     }
 
-    class Result(val pcm: ByteArray, val sampleRate: Int, val heardSpeech: Boolean) {
+    /**
+     * [heardSpeech] = speech was detected; [worthSending] = that, or the user pressed stop and the
+     * recording holds something that may be a soft voice.
+     */
+    class Result(val pcm: ByteArray, val sampleRate: Int, val heardSpeech: Boolean, val worthSending: Boolean) {
         val durationSec: Double get() = pcm.size / 2.0 / sampleRate
         fun wav(): ByteArray = Wav.encode(pcm, sampleRate)
     }
@@ -97,10 +101,10 @@ class VoiceRecorder(private val endpointer: Endpointer = Endpointer()) {
             rec.release()
             ns?.release()
         }
-        // A user who pressed stop early still wants the words transcribed, even if the energy
-        // detector never fired (soft voice): treat any manual stop after 0.5 s as speech.
-        val manual = stopRequested && !cancelled && endpointer.elapsedMs > 500
-        return Result(out.toByteArray(), rate, endpointer.heardSpeech || manual)
+        // A user who pressed stop still wants the words transcribed when the energy detector never
+        // fired (soft voice). Plain silence isn't sent: Whisper would make up a word for it.
+        val soft = stopRequested && !cancelled && endpointer.elapsedMs > 500 && endpointer.maybeSpeech
+        return Result(out.toByteArray(), rate, endpointer.heardSpeech, endpointer.heardSpeech || soft)
     }
 
     private class PcmBuffer(size: Int) : ByteArrayOutputStream(size) {

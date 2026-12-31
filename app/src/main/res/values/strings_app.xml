@@ -181,7 +181,7 @@
     <string name="live_text">Show text while you talk</string>
     <string name="live_text_desc">Your words appear in the voice keyboard and voice input box as you speak. Parley sends the audio so far to your server about once a second, so the server does more work. The final text doesn\'t change.</string>
     <string name="voice_commands">Voice commands</string>
-    <string name="voice_commands_desc">In the voice keyboard, say these on their own or at the end of a sentence:</string>
+    <string name="voice_commands_desc">In the voice keyboard, say these on their own or after a clear pause. In the middle of talking they are typed as words.</string>
     <string name="cmd_new_line">\u201cnew line\u201d, \u201cnew paragraph\u201d</string>
     <string name="cmd_punctuation">\u201cperiod\u201d, \u201ccomma\u201d, \u201cquestion mark\u201d, \u201cexclamation point\u201d</string>
     <string name="cmd_delete">\u201cdelete that\u201d or \u201cscratch that\u201d removes what you just said</string>
@@ -192,14 +192,14 @@
         <item quantity="one">%d word</item>
         <item quantity="other">%d words</item>
     </plurals>
-    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends them to the transcription model with every recording.</string>
+    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends the newest ones to the transcription model with every recording.</string>
     <string name="custom_words_field">Add words</string>
     <string name="custom_words_field_hint">Separate several with commas</string>
     <string name="add">Add</string>
     <string name="remove_word">Remove %1$s</string>
     <string name="custom_words_none">No custom words yet.</string>
     <string name="custom_words_open_webui">Open WebUI doesn\'t pass custom words on to its speech server, so they have no effect in Open WebUI mode.</string>
-    <string name="custom_words_model_note">Full Whisper models follow them best; distilled models (distil-whisper) mostly ignore them.</string>
+    <string name="custom_words_model_note">Only the newest words are sent, about 80 characters in all (often 4 to 8 words), because longer lists can make the server repeat or lose words. To send an older word again, remove it and add it back. Small, fast models (distil-whisper) mostly ignore these words; full Whisper models follow them best.</string>
     <string name="about">Parley Speech sends your text and voice only to the server you set. Nothing goes to Google or any other cloud unless you point it there.</string>
 
     <!-- Setup guide -->
@@ -245,9 +245,22 @@
     <string name="ime_delete_desc">Delete</string>
     <string name="ime_enter">⏎</string>
     <string name="ime_enter_desc">Enter</string>
-    <string name="ime_mic">Microphone</string>
     <string name="ime_phrase_lost_listening">Your last phrase wasn\'t typed.\nListening… say it again</string>
     <string name="ime_phrase_lost_idle">Your last phrase wasn\'t typed.\nTap the mic to say it again</string>
     <string name="error_network">Can\'t reach the speech server.</string>
     <string name="error_server">The speech server returned an error.</string>
+
+    <!-- Dictation: keyboard states, notices and errors -->
+    <string name="ime_mic_start">Start dictation</string>
+    <string name="ime_mic_stop">Stop listening</string>
+    <string name="ime_mic_cancel">Cancel transcription</string>
+    <!-- A notice above the keyboard's state, e.g. "Nothing to delete." / "Listening… speak now" -->
+    <string name="ime_notice">%1$s\n%2$s</string>
+    <string name="ime_tap_to_cancel">Transcribing…\nTap the mic again to cancel</string>
+    <string name="ime_canceled">Canceled. Nothing was typed.</string>
+    <string name="ime_try_again">Try again</string>
+    <string name="ime_nothing_to_delete">Nothing to delete.</string>
+    <string name="error_mic">Can\'t use the microphone. Another app may be using it.</string>
+    <string name="error_key">The speech server refused your API key. Check it in Parley Speech.</string>
+    <string name="error_bad_reply">That address didn\'t answer like a speech server. Check it in Parley Speech.</string>
 </resources>

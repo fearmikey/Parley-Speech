@@ -72,11 +72,47 @@ but no streaming.
    turns it off. Speaches' realtime WebSocket was checked and not used: it only transcribes after
    its own VAD commits a turn (no interim text), and a WebSocket client would be a new dependency.
 4. **Energy-based end-of-speech detection** (`Endpointer`): adaptive noise floor, 1.5 s silence
-   (1.2 s in the keyboard), 6-8 s no-speech timeout. Simple and dependency-free; a Silero VAD would
+   (1.2 s in the keyboard), 6-8 s no-speech timeout. Speech that starts before the noise floor is
+   measured is recognized once the sound drops. Simple and dependency-free; a Silero VAD would
    be more robust but adds a model file.
-5. **Whisper hallucination filter.** Whisper turns silence into "Thank you." and similar; those
-   exact strings are dropped instead of typed.
-6. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
+5. **Whisper hallucination filter** (`SilenceText`). Whisper turns silence into "Thank you." and
+   similar. People say those words too, so they are dropped only when the detector heard no speech.
+   A recording stopped by hand that is plain silence isn't sent at all; one with a voice too soft for
+   the detector is.
+6. **Spoken commands after a pause** (`VoiceCommands`, `Endpointer.lastPartStartMs`). A command counts
+   when it is the whole utterance or follows at least 0.6 s of quiet. Speaches answers with one segment
+   whatever the pauses, word times need a format other servers don't offer, and Open WebUI returns
+   text only. So the pause is found in the recording, and only when the text ends in command words is
+   the part after it transcribed once more on its own; it must come back as exactly the command. If
+   that request fails or takes over 10 s, the words are typed as said. "send" needs its own utterance.
+7. **Few custom words per request** (`CustomWords.MAX_PROMPT_BYTES` = 80). Measured on Dec 31, 2026 with
+   Speaches and faster-distil-whisper-small.en: 8 phrases in 2 synthetic voices per row; "broken" =
+   repeated, lost or wrong words compared with the same recording without a prompt.
+
+   | words | count | characters | broken |
+   |---|---|---|---|
+   | short | 4 | 34 | 0 of 16 |
+   | short | 9 | 77 | 0 of 16 |
+   | short | 13 | 113 | 1 of 16 |
+   | short | 19 | 154 | 6 of 16 |
+   | short | 24 | 197 | 10 of 16 |
+   | short | 29 | 243 | 10 of 16 |
+   | short | 34 | 293 | 14 of 16 |
+   | short | 45 | 395 | 15 of 16 |
+   | short | 50 | 447 | 16 of 16 |
+   | names | 2 | 37 | 0 of 16 |
+   | names | 4 | 70 | 0 of 16 |
+   | names | 6 | 108 | 0 of 16 |
+   | names | 8 | 149 | 0 of 16 |
+   | names | 10 | 187 | 4 of 16 |
+   | names | 13 | 249 | 12 of 16 |
+   | names | 15 | 290 | 12 of 16 |
+   | names | 19 | 383 | 14 of 16 |
+   | names | 25 | 507 | 15 of 16 |
+
+   The newest words that fit are sent. Other models, above all full Whisper, may take more; that
+   wasn't measured.
+8. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
    HttpURLConnection, JSON with org.json, decoding with MediaCodec. GPL-3.0-or-later.
 
 ### TTS pipeline (phase 2)
