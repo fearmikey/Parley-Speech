@@ -211,6 +211,8 @@ class VoiceImeService : InputMethodService() {
             else if (phase == Phase.LISTENING && isPassword(info) && !secret) stopAll()
             return
         }
+        // Leaving a field drops the failed recording, so this is the same field after a rotation.
+        if (failed != null) { render(); return }
         continuous = true
         commits.clear()
         notice = null

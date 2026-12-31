@@ -228,7 +228,7 @@ class Dictation(
     companion object {
         /** Quiet that sets a spoken command apart from the sentence before it. */
         const val CLEAR_PAUSE_MS = 600
-        private const val LAST_PART_TIMEOUT_MS = 20_000
+        private const val LAST_PART_TIMEOUT_MS = 10_000
 
         fun errorFor(e: Exception): Error = when {
             e is ServerException && (e.code == 401 || e.code == 403) -> Error.KEY
