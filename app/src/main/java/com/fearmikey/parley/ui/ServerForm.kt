@@ -113,16 +113,8 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
                 Text(stringResource(R.string.connect))
             }
         }
-        val msg = ui.connectMessage
-        val reveal = rememberReveal(msg)
-        if (msg != null) {
-            Row(Modifier.bringIntoViewRequester(reveal), verticalAlignment = Alignment.CenterVertically) {
-                if (ui.connectOk) StatusPill(msg, on = true)
-                else Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-        } else if (s.voices.isNotEmpty()) {
-            StatusPill(stringResource(R.string.connected_before, pluralVoices(s.voices.size)), on = true)
-        }
+        val reveal = rememberReveal(ui.connectMessage)
+        Column(Modifier.bringIntoViewRequester(reveal)) { ConnectionStatus(ui) }
         if (s.voicesGuessed && s.voices.isNotEmpty()) Hint(stringResource(R.string.voices_guessed))
     }
 }

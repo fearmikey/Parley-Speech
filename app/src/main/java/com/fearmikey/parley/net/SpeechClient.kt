@@ -1,10 +1,13 @@
 package com.fearmikey.parley.net
 
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
+import java.io.SequenceInputStream
 import java.net.HttpURLConnection
-import java.net.URL
 
 class ServerException(val code: Int, message: String) : IOException(message)
 
@@ -13,6 +16,14 @@ sealed interface SpeechAudio : AutoCloseable {
     /** Raw signed 16-bit little-endian mono PCM, streamed while the server generates it. */
     class Pcm(val sampleRate: Int, val stream: InputStream, private val conn: HttpURLConnection) : SpeechAudio {
         override fun close() { runCatching { stream.close() }; conn.disconnect() }
+
+        /** Waits for the first audio and returns the same reply, with nothing lost. */
+        fun started(): Pcm {
+            val first = ByteArray(4096)
+            val n = stream.read(first)
+            if (n <= 0) return Pcm(sampleRate, ByteArrayInputStream(ByteArray(0)), conn)
+            return Pcm(sampleRate, SequenceInputStream(ByteArrayInputStream(first, 0, n), stream), conn)
+        }
     }
 
     /** A complete encoded file (WAV, MP3, ...) that must be decoded. */
@@ -27,6 +38,15 @@ sealed interface SpeechAudio : AutoCloseable {
  * addresses (main + backups) in [ServerRoute] order.
  */
 class SpeechClient(private val cfg: ServerConfig) {
+    private val ticket = ServerRoute.ticket()
+    @Volatile private var call: HttpCall? = null
+    @Volatile private var cancelled = false
+
+    /** Breaks off the running request; it then fails without counting against the server. */
+    fun cancel() {
+        cancelled = true
+        call?.cancel()
+    }
 
     /**
      * Synthesizes [text]. Speaches gets `response_format=pcm` at [sampleRate] so audio streams;
@@ -50,6 +70,11 @@ class SpeechClient(private val cfg: ServerConfig) {
         val conn = request(Endpoints::speech, "POST", readTimeoutMs = 60_000, connectTimeoutMs = connectTimeoutMs,
             contentType = "application/json", body = payload)
         val type = (conn.contentType ?: "").lowercase()
+        if (type.startsWith("text/") || type.contains("json")) {
+            conn.disconnect()
+            ServerRoute.verdict(ServerProblem.NOT_SPEECH_SERVER, ticket)
+            throw NotSpeechServerException("The reply is ${type.substringBefore(';')}, not audio")
+        }
         return if (type.startsWith("audio/pcm") || type.startsWith("audio/l16") ||
             (cfg.mode != ServerMode.OPEN_WEBUI && type.isEmpty())
         ) {
@@ -98,17 +123,32 @@ class SpeechClient(private val cfg: ServerConfig) {
         true
     }.getOrDefault(false)
 
-    /** Lists what the server offers. Throws if the server can't be reached or rejects the key. */
-    fun catalog(): Catalog = when (cfg.mode) {
+    /**
+     * Lists what the server offers. Throws if the server can't be reached or rejects the key, and
+     * [NotSpeechServerException] when the answer isn't a list of voices or models.
+     */
+    fun catalog(): Catalog {
+        try {
+            return list().also { ServerRoute.verdict(null, ticket) } // an optional list may have failed
+        } catch (e: JSONException) {
+            ServerRoute.verdict(ServerProblem.NOT_SPEECH_SERVER, ticket)
+            throw NotSpeechServerException("The reply isn't a list of voices")
+        } catch (e: ServerException) {
+            ServerRoute.verdict(ServerProblem.ofList(e.code, null), ticket)
+            throw e
+        }
+    }
+
+    private fun list(): Catalog = when (cfg.mode) {
         ServerMode.SPEACHES -> {
-            val (models, voices) = Parsers.speachesAudioModels(get(Endpoints::audioModels))
+            val (models, voices) = Parsers.speachesAudioModels(getList(Endpoints::audioModels))
             val stt = runCatching { Parsers.modelIds(get { Endpoints.models(it, "automatic-speech-recognition") }) }
                 .getOrDefault(emptyList())
             Catalog(models, voices, stt)
         }
         ServerMode.OPEN_WEBUI -> {
             // Both need a valid key; the voices call proves the server and key work.
-            var voices = Parsers.voiceList(get(Endpoints::voices))
+            var voices = Parsers.voiceList(getList(Endpoints::voices))
             var guessed = false
             if (KnownVoices.isOpenAiStock(voices) && acceptsVoice(KnownVoices.KOKORO_PROBE_VOICE)) {
                 // Open WebUI couldn't list its server's voices, but the server speaks a Kokoro-only
@@ -119,7 +159,7 @@ class SpeechClient(private val cfg: ServerConfig) {
             Catalog(emptyList(), voices, emptyList(), voicesGuessed = guessed)
         }
         ServerMode.OPENAI -> {
-            val all = Parsers.modelIds(get { Endpoints.models(it) })
+            val all = Parsers.modelIds(getList { Endpoints.models(it) })
             val voices = runCatching { Parsers.voiceList(get(Endpoints::voices)) }.getOrDefault(emptyList())
             val stt = all.filter { it.contains("whisper", true) || it.contains("transcribe", true) || it.contains("stt", true) }
             val tts = all.filter { it.contains("tts", true) || it.contains("kokoro", true) || it.contains("piper", true) }
@@ -127,17 +167,21 @@ class SpeechClient(private val cfg: ServerConfig) {
         }
     }
 
+    private fun getList(url: (ServerConfig) -> String): String =
+        get(url).also { if (!ServerProblem.hasList(it)) throw JSONException("no list") }
+
     private fun get(url: (ServerConfig) -> String): String {
         val conn = request(url, "GET", readTimeoutMs = 20_000)
         return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }.also { conn.disconnect() }
     }
 
     /**
-     * Sends one request, trying the server's addresses in [ServerRoute] order: a failure to connect
-     * (refused, timeout, DNS, no route, TLS) or a proxy's 502/503/504 moves on to the next address.
-     * Once an address has answered, its reply stands (no retry after the body was sent and read
-     * started). Returns the connection with a 2xx status; throws [ServerException] or the last
-     * connect error otherwise.
+     * Sends one request, trying the server's addresses in [ServerRoute] order. The next address is
+     * tried when this one can't have processed the request ([Failover]: no connection, or the
+     * connection broke before the whole request was sent; any failure for a GET), when a proxy
+     * answers 502/503/504, or when the reply points to another server ([Redirects]). Otherwise the
+     * reply stands: speech and recordings are never sent twice. Returns the connection with a 2xx
+     * status; throws [ServerException] or the last error otherwise.
      */
     private fun request(
         url: (ServerConfig) -> String, method: String, readTimeoutMs: Int, connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
@@ -147,51 +191,37 @@ class SpeechClient(private val cfg: ServerConfig) {
         if (urls.isEmpty()) throw IOException("No server address set")
         val order = ServerRoute.order(urls)
         val timeout = ServerSelector.connectTimeout(connectTimeoutMs, urls.size)
+        val call = HttpCall(method, cfg.apiKey, timeout, readTimeoutMs, contentType, body)
+        this.call = call
+        if (cancelled) throw InterruptedIOException("cancelled")
         var last: IOException? = null
         for ((i, base) in order.withIndex()) {
             val hasNext = i < order.size - 1
-            val conn = open(url(cfg.copy(baseUrl = base)), method, readTimeoutMs, timeout)
-            if (contentType != null) conn.setRequestProperty("Content-Type", contentType)
-            // Fixed length, not chunked: some proxies and small servers mishandle chunked request bodies.
-            if (body != null) conn.setFixedLengthStreamingMode(body.size)
-            try {
-                conn.connect()
-            } catch (e: IOException) {
-                conn.disconnect()
+            val conn = try {
+                call.send(url(cfg.copy(baseUrl = base)))
+            } catch (e: SendException) {
+                if (Failover.isInterrupted(e.error) || call.cancelled) throw e.error
+                last = e.error
+                if (Failover.canTryNext(method, e.stage, e.error)) continue else break
+            } catch (e: RedirectException) {
                 last = e
-                continue
+                if (hasNext) continue
+                ServerRoute.answered(base, ServerProblem.NOT_SPEECH_SERVER, ticket)
+                throw e
             }
-            if (body != null) conn.outputStream.use { it.write(body) }
             val code = conn.responseCode
-            if (ServerSelector.isGatewayError(code) && hasNext) {
+            if (ServerSelector.isGatewayError(code)) {
                 last = failure(conn, code)
                 continue
             }
-            if (ServerSelector.isGatewayError(code)) {
-                ServerRoute.allFailed()
-                throw failure(conn, code)
-            }
-            ServerRoute.succeeded(base)
+            ServerRoute.answered(base, ServerProblem.ofRequest(code), ticket)
             ServerRoute.maybeProbePrimary(cfg)
             if (code !in 200..299) throw failure(conn, code)
             return conn
         }
-        ServerRoute.allFailed()
+        ServerRoute.allFailed(ticket)
         ServerRoute.maybeProbePrimary(cfg)
         throw last ?: IOException("No server address set")
-    }
-
-    private fun open(url: String, method: String, readTimeoutMs: Int, connectTimeoutMs: Int): HttpURLConnection {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.requestMethod = method
-        conn.connectTimeout = connectTimeoutMs
-        conn.readTimeout = readTimeoutMs
-        conn.doInput = true
-        if (method == "POST") conn.doOutput = true
-        conn.setRequestProperty("Accept", "*/*")
-        conn.setRequestProperty("User-Agent", "Parley")
-        if (cfg.apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${cfg.apiKey.trim()}")
-        return conn
     }
 
     companion object {

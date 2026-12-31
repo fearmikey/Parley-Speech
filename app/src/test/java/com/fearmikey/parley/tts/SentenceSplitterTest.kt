@@ -76,4 +76,13 @@ class SentenceSplitterTest {
         val text = "First sentence here! Second one? Third: with Dr. Who. And 3.5 more. Last."
         assertEquals(text.replace(" ", ""), split(text).joinToString("").replace(" ", ""))
     }
+
+    @Test fun aCutNeverSplitsAnEmoji() {
+        for (text in listOf("😀".repeat(400), "x" + "😀".repeat(400))) {
+            val parts = SentenceSplitter.split(text)
+            assertEquals(text, parts.joinToString(""))
+            assertTrue(parts.all { it.length <= SentenceSplitter.MAX_PIECE })
+            assertTrue(parts.none { it.last().isHighSurrogate() || it.first().isLowSurrogate() })
+        }
+    }
 }

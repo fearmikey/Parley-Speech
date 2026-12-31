@@ -122,11 +122,12 @@ fun HomeScreen(
                         ServerMode.OPENAI -> R.string.mode_openai
                     })
                     // With backup addresses, show which one is in use.
-                    if (s.server.urls.size > 1) "$mode  ·  ${stringResource(R.string.server_using, addressOf(usingUrl(ui)))}"
-                    else "$mode  ·  ${addressOf(s.server.baseUrl)}"
+                    if (s.server.urls.size > 1) "$mode  ·  ${stringResource(R.string.server_using, addressOf(usingUrl(ui)))}${serverTrouble(ui)}"
+                    else "$mode  ·  ${addressOf(s.server.baseUrl)}${serverTrouble(ui)}"
                 } else stringResource(R.string.server_not_set),
                 onClick = onOpenServer,
             )
+            BackupNoticeCard()
 
             // --- Voice ------------------------------------------------------------------------
             Section(stringResource(R.string.section_tts)) {
@@ -239,10 +240,18 @@ fun HomeScreen(
                 val stacked = isStacked()
                 val button = @Composable {
                     FilledTonalButton(onClick = { if (mic.granted) vm.toggleMic() else mic.ask() },
-                        enabled = s.isConfigured && ui.micPhase != MicPhase.TRANSCRIBING) {
-                        Icon(painterResource(if (ui.micPhase == MicPhase.LISTENING) R.drawable.ic_stop else R.drawable.ic_mic), null, Modifier.size(18.dp))
+                        enabled = s.isConfigured) {
+                        Icon(painterResource(when (ui.micPhase) {
+                            MicPhase.LISTENING -> R.drawable.ic_stop
+                            MicPhase.TRANSCRIBING -> R.drawable.ic_close
+                            MicPhase.IDLE -> R.drawable.ic_mic
+                        }), null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(if (ui.micPhase == MicPhase.LISTENING) R.string.stop else R.string.test_mic))
+                        Text(stringResource(when (ui.micPhase) {
+                            MicPhase.LISTENING -> R.string.stop
+                            MicPhase.TRANSCRIBING -> R.string.cancel
+                            MicPhase.IDLE -> R.string.test_mic
+                        }))
                     }
                 }
                 val status = @Composable {

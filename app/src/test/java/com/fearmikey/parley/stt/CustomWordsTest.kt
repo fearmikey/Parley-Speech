@@ -27,12 +27,23 @@ class CustomWordsTest {
         assertEquals("Hi!", CustomWords.prompt(listOf("Hi!")))
     }
 
-    @Test fun promptIsCapped() {
-        val words = (1..300).map { "Word$it" }
+    @Test fun onlyTheNewestWordsThatFitAreSent() {
+        val words = (1..200).map { "Word$it" }
         val prompt = CustomWords.prompt(words)
-        assertTrue(prompt.length <= CustomWords.MAX_PROMPT_CHARS)
-        assertTrue(prompt.startsWith("Word1, Word2,"))
-        assertTrue(prompt.endsWith("."))
+        assertTrue(prompt, prompt.length <= CustomWords.MAX_PROMPT_BYTES)
+        assertTrue(prompt, prompt.endsWith("Word199, Word200."))
+        assertEquals(9, CustomWords.sent(words).size)
+        assertEquals(listOf("a", "b"), CustomWords.sent(listOf("a", "b")))
+    }
+
+    @Test fun theLongestWordAloneFits() {
+        val long = "x".repeat(CustomWords.MAX_WORD_CHARS)
+        assertEquals("$long.", CustomWords.prompt(listOf("older words that no longer fit", long)))
+    }
+
+    @Test fun otherScriptsCountForMore() {
+        val words = (1..20).map { "\u6771\u4EAC\u90FD" } // 9 bytes each
+        assertEquals(7, CustomWords.sent(words).size)
     }
 
     @Test fun promptEchoIsDetected() {

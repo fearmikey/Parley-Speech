@@ -119,7 +119,7 @@ fun OnboardingScreen(ui: SetupUi, vm: SetupViewModel, startStep: Int, onExit: ()
             if (step > 0) TextButton(onClick = { step-- }) { Text(stringResource(R.string.back)) }
             else if (ui.settings.onboarded) TextButton(onClick = onExit) { Text(stringResource(R.string.close)) }
             Spacer(Modifier.weight(1f))
-            val connected = ui.settings.voices.isNotEmpty()
+            val connected = ui.settings.voices.isNotEmpty() && ui.serverState.good
             val label = when (step) {
                 GUIDE_WELCOME -> R.string.get_started
                 GUIDE_SERVER -> if (connected) R.string.next else R.string.skip_for_now

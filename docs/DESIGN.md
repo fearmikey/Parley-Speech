@@ -72,11 +72,47 @@ but no streaming.
    turns it off. Speaches' realtime WebSocket was checked and not used: it only transcribes after
    its own VAD commits a turn (no interim text), and a WebSocket client would be a new dependency.
 4. **Energy-based end-of-speech detection** (`Endpointer`): adaptive noise floor, 1.5 s silence
-   (1.2 s in the keyboard), 6-8 s no-speech timeout. Simple and dependency-free; a Silero VAD would
+   (1.2 s in the keyboard), 6-8 s no-speech timeout. Speech that starts before the noise floor is
+   measured is recognized once the sound drops. Simple and dependency-free; a Silero VAD would
    be more robust but adds a model file.
-5. **Whisper hallucination filter.** Whisper turns silence into "Thank you." and similar; those
-   exact strings are dropped instead of typed.
-6. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
+5. **Whisper hallucination filter** (`SilenceText`). Whisper turns silence into "Thank you." and
+   similar. People say those words too, so they are dropped only when the detector heard no speech.
+   A recording stopped by hand that is plain silence isn't sent at all; one with a voice too soft for
+   the detector is.
+6. **Spoken commands after a pause** (`VoiceCommands`, `Endpointer.lastPartStartMs`). A command counts
+   when it is the whole utterance or follows at least 0.6 s of quiet. Speaches answers with one segment
+   whatever the pauses, word times need a format other servers don't offer, and Open WebUI returns
+   text only. So the pause is found in the recording, and only when the text ends in command words is
+   the part after it transcribed once more on its own; it must come back as exactly the command. If
+   that request fails or takes over 10 s, the words are typed as said. "send" needs its own utterance.
+7. **Few custom words per request** (`CustomWords.MAX_PROMPT_BYTES` = 80). Measured on Dec 31, 2026 with
+   Speaches and faster-distil-whisper-small.en: 8 phrases in 2 synthetic voices per row; "broken" =
+   repeated, lost or wrong words compared with the same recording without a prompt.
+
+   | words | count | characters | broken |
+   |---|---|---|---|
+   | short | 4 | 34 | 0 of 16 |
+   | short | 9 | 77 | 0 of 16 |
+   | short | 13 | 113 | 1 of 16 |
+   | short | 19 | 154 | 6 of 16 |
+   | short | 24 | 197 | 10 of 16 |
+   | short | 29 | 243 | 10 of 16 |
+   | short | 34 | 293 | 14 of 16 |
+   | short | 45 | 395 | 15 of 16 |
+   | short | 50 | 447 | 16 of 16 |
+   | names | 2 | 37 | 0 of 16 |
+   | names | 4 | 70 | 0 of 16 |
+   | names | 6 | 108 | 0 of 16 |
+   | names | 8 | 149 | 0 of 16 |
+   | names | 10 | 187 | 4 of 16 |
+   | names | 13 | 249 | 12 of 16 |
+   | names | 15 | 290 | 12 of 16 |
+   | names | 19 | 383 | 14 of 16 |
+   | names | 25 | 507 | 15 of 16 |
+
+   The newest words that fit are sent. Other models, above all full Whisper, may take more; that
+   wasn't measured.
+8. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
    HttpURLConnection, JSON with org.json, decoding with MediaCodec. GPL-3.0-or-later.
 
 ### TTS pipeline (phase 2)
@@ -88,10 +124,16 @@ voice > language pick) and speed (per-app speed or the user's, times the app's r
 piece: cache hit, or a server request (3 s connect timeout) streamed into the callback while the next
 piece is fetched on a background thread (Speaches: once the current piece's first audio arrives, so
 the server doesn't generate both at once; Open WebUI: right away). One `callback.start` at the first
-clip's rate; later clips with another rate are resampled. If the server is unreachable (connect
-refused/timeout, DNS, dropped connection, 502/503/504), the remaining pieces go to the backup engine
-(`BackupEngine`: `synthesizeToFile` -> WAV -> PCM into the same callback); for 20 s after such a
-failure, uncached prompts skip the server and go straight to the backup. The cache key is the
+clip's rate; later clips with another rate are resampled. With a backup voice set, any server failure
+(not reached, key refused, 4xx/5xx, no speech in the reply, no first audio within `SlowLimit`: 5 s, plus
+40 ms per character above 100) hands the remaining pieces to the backup engine (`BackupEngine`:
+`synthesizeToFile` -> WAV -> PCM into the same callback; approved by the owner). Each request runs on its
+own thread (`PendingAudio`); one that is given up is cancelled and its late reply thrown away, so it can't
+play over the backup. For 20 s after an unreachable or slow server, uncached prompts go straight to the
+backup; after an error reply the server is asked again. `BackupNotice` says why (not for a server that
+just can't be reached): the backup voice adds the reason after the text, at most once an hour per reason,
+and the home screen shows a card until the server speaks again. No notification, because that would need
+a new permission; without it Android also drops toasts while another app is in front (tested on 14). The cache key is the
 normalized piece with whitespace collapsed and a trailing period dropped, shared with "Download
 navigation phrases" so prefetched prompts hit.
 
@@ -100,16 +142,20 @@ navigation phrases" so prefetched prompts hit.
 `ServerConfig.urls` = main URL + up to two backup URLs of the same server (same mode and API key).
 Every `SpeechClient` request (TTS, STT, catalog) goes through `request()`: addresses in
 `ServerRoute.order` (the last one that answered first, then the user's order); a connect failure
-(refused, timeout, DNS, no route, TLS) or a proxy's 502/503/504 moves on to the next address. Once an
-address answered (any HTTP status), its reply stands: no retry after the body was sent. With several
+(refused, timeout, DNS, no route, TLS) or a proxy's 502/503/504 moves on to the next address. After
+the connection is open, a GET may still move on; a POST only when the server can't have the whole
+request (`Failover`), so speech and recordings are never sent twice. Once an address answered (any
+other HTTP status), its reply stands. Redirects are followed by `HttpCall` only on the same server or
+from http to https on the same host; the key, text and audio never go to another host. With several
 addresses the connect timeout is at most 4 s per address (TTS keeps its 3 s). While a backup is in
-use, the main address is probed in the background (`GET /v1/models`, any non-gateway reply counts) at
+use, the main address is probed in the background (`GET /v1/models`, or the voice list for Open WebUI; only a good reply counts) at
 most once a minute, triggered by requests, so the phone moves back to the home address. When the
 default network changes (ConnectivityManager default-network callback in `ParleyApp`, needs the
 normal ACCESS_NETWORK_STATE permission, approved by the owner), `ServerRoute.networkChanged` waits
-1.5 s and checks the addresses in the user's order, preferring the first that answers. The last address that answered is
+1.5 s and checks the addresses in the user's order, preferring the first that works. The last address that answered is
 kept in prefs (`server_preferred_url`) so a restart doesn't begin with a dead address. Pure logic in
-`ServerSelector` (JVM-tested); the Server screen shows "Using <host> · answered <time>" and Check now.
+`ServerSelector` (JVM-tested); the Server screen shows "Using <host> · answered <time>" or what is
+wrong (no answer, key refused, not a speech server, an error, not checked since an edit) and Check now.
 
 ### Read aloud
 

@@ -32,4 +32,17 @@ class ReadAloudTextTest {
         assertTrue(p.length <= 20)
         assertTrue(p.endsWith("…"))
     }
+
+    @Test fun previewNeverSplitsAnEmoji() {
+        val p = ReadAloudText.preview("x" + "😀".repeat(50), 21)
+        assertTrue(p.dropLast(1).last().isLowSurrogate())
+    }
+
+    @Test fun emojiAloneIsNothingToRead() {
+        assertEquals(false, ReadAloudText.hasWords("😀🎉👍"))
+        assertEquals(false, ReadAloudText.hasWords(" ... "))
+        assertEquals(true, ReadAloudText.hasWords("😀 ok"))
+        assertEquals(true, ReadAloudText.hasWords("你好"))
+        assertEquals(true, ReadAloudText.hasWords("7"))
+    }
 }

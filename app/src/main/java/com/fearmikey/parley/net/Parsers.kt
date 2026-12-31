@@ -1,6 +1,7 @@
 package com.fearmikey.parley.net
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Pure JSON parsing for the server dialects (JVM-tested). */
@@ -59,15 +60,24 @@ object Parsers {
         }
     }
 
-    /** Transcription reply: JSON `{"text":..}` or plain text (response_format=text). */
+    /**
+     * Transcription reply: JSON `{"text":..}` or plain text (response_format=text). Anything else
+     * (a cut-off reply, a proxy's or login page) throws [ServerException] with a 2xx code, so it is
+     * never typed as if the user had said it.
+     */
     fun transcriptionText(body: String): String {
-        val t = body.trim()
+        val t = body.trim().removePrefix("\uFEFF").trimStart()
         if (t.startsWith("{")) {
-            val o = JSONObject(t)
-            return o.optString("text").trim()
+            val o = try { JSONObject(t) } catch (e: JSONException) { throw ServerException(200, "Incomplete JSON reply") }
+            if (!o.has("text")) throw ServerException(200, errorMessage(t)?.take(200) ?: "No text in the reply")
+            return if (o.isNull("text")) "" else o.optString("text").trim()
         }
+        if (MARKUP.containsMatchIn(t)) throw ServerException(200, "Web page instead of text")
         return t
     }
+
+    /** Start of an HTML or XML page. Not by Content-Type: small servers label plain text as HTML too. */
+    private val MARKUP = Regex("^<(!doctype|!--|\\?xml|/?[a-z][a-z0-9]*[\\s/>])", RegexOption.IGNORE_CASE)
 
     /** Best human-readable error from an error body (`{"detail":..}`, `{"error":{"message":..}}`). */
     fun errorMessage(body: String?): String? {
@@ -80,6 +90,10 @@ object Parsers {
                 is JSONArray -> d.optJSONObject(0)?.optString("msg") ?: d.toString()
                 else -> o.optJSONObject("error")?.optString("message") ?: o.optString("message").ifEmpty { null }
             }
-        }.getOrNull() ?: t.take(200)
+        }.getOrNull() ?: (if (t.startsWith("<")) webPageText(t) else t).take(200).ifEmpty { null }
     }
+
+    /** The words of a proxy's or web server's error page, without its markup. */
+    private fun webPageText(html: String): String =
+        html.replace(Regex("(?is)<(style|script|head)\\b.*?</\\1>|<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
 }

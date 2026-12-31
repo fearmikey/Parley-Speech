@@ -1,6 +1,7 @@
 package com.fearmikey.parley.net
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +31,25 @@ class ParsersTest {
     @Test fun transcriptionJsonOrText() {
         assertEquals("Hello there.", Parsers.transcriptionText("""{"text":" Hello there."}"""))
         assertEquals("plain", Parsers.transcriptionText("plain\n"))
+        assertEquals("[BLANK_AUDIO]", Parsers.transcriptionText("[BLANK_AUDIO]"))
+        assertEquals("<3 you", Parsers.transcriptionText("<3 you"))
+    }
+
+    @Test fun transcriptionWithoutTextIsEmpty() {
+        assertEquals("", Parsers.transcriptionText(""))
+        assertEquals("", Parsers.transcriptionText("{\"text\": null}"))
+        assertEquals("", Parsers.transcriptionText("{\"text\": \"\"}"))
+    }
+
+    @Test fun brokenTranscriptionIsAServerError() {
+        for (body in listOf(
+            "{\"text\": \"hel", "{oops", "{\"error\":{\"message\":\"model not loaded\"}}",
+            "<!DOCTYPE html><html><body>Sign in</body></html>", "\uFEFF<html lang=en>", " \n<HTML>", "<?xml version=\"1.0\"?>",
+            "<!-- proxy -->", "<body class=x>", "<br/>",
+        )) {
+            val e = assertThrows(body, ServerException::class.java) { Parsers.transcriptionText(body) }
+            assertEquals(body, 200, e.code)
+        }
     }
 
     @Test fun errorMessages() {

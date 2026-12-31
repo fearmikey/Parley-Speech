@@ -7,6 +7,7 @@ import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,23 +31,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fearmikey.parley.R
 import com.fearmikey.parley.audio.VoiceRecorder
+import com.fearmikey.parley.stt.VoiceInputModel.Phase
 import com.fearmikey.parley.tts.VoiceLocales
 import com.fearmikey.parley.ui.theme.ParleyTheme
-import kotlin.concurrent.thread
 
 /**
  * The voice input sheet other apps open with RecognizerIntent.ACTION_RECOGNIZE_SPEECH (mic buttons
@@ -54,17 +56,10 @@ import kotlin.concurrent.thread
  */
 class VoiceInputActivity : ComponentActivity() {
 
-    private enum class Phase { IDLE, LISTENING, TRANSCRIBING, ERROR }
-
-    private var phase by mutableStateOf(Phase.IDLE)
-    private var level by mutableFloatStateOf(0f)
-    private var message by mutableStateOf<Int?>(null)
-    /** Live text while the user talks ("" until the first interim result). */
-    private var partial by mutableStateOf("")
-    private var dictation: Dictation? = null
+    private val model: VoiceInputModel by viewModels()
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) start() else { phase = Phase.ERROR; message = R.string.mic_permission_needed }
+        if (ok) start() else model.fail(R.string.mic_permission_needed)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,58 +69,35 @@ class VoiceInputActivity : ComponentActivity() {
             ParleyTheme {
                 Sheet(prompt)
             }
+            val result = model.result
+            LaunchedEffect(result) { if (result != null) returnText(result) }
         }
-        if (savedInstanceState == null) {
-            if (VoiceRecorder.hasPermission(this)) start() else askMic.launch(Manifest.permission.RECORD_AUDIO)
+        // Once per sheet: after a rotation the model carries on with the same recording.
+        if (!model.opened) {
+            model.opened = true
+            if (savedInstanceState == null) startOrAsk()
         }
+    }
+
+    private fun startOrAsk() {
+        if (VoiceRecorder.hasPermission(this)) start() else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     private fun start() {
-        if (phase == Phase.LISTENING || phase == Phase.TRANSCRIBING) return
         val lang = intent?.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.let { VoiceLocales.whisperLanguage(it) }
-        val d = Dictation(this, language = lang?.takeIf { it.isNotEmpty() })
-        dictation = d
-        phase = Phase.LISTENING
-        message = null
-        partial = ""
-        thread(name = "parley-voice-input") {
-            val outcome = d.run(object : Dictation.Listener {
-                override fun onLevel(db: Float) = runOnUiThread { level = ((db - 30f) / 40f).coerceIn(0f, 1f) }
-                override fun onTranscribing() = runOnUiThread { phase = Phase.TRANSCRIBING }
-                override fun onPartial(text: String, clipped: Boolean) = runOnUiThread {
-                    if (dictation === d) partial = PartialSchedule.preview(text, 240, clipped)
-                }
-            }, partials = true)
-            runOnUiThread { finishWith(outcome) }
-        }
+        model.start(lang?.takeIf { it.isNotEmpty() })
     }
 
-    private fun finishWith(outcome: Dictation.Outcome) {
-        when (outcome) {
-            is Dictation.Outcome.Text -> {
-                val data = Intent()
-                    .putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(outcome.text))
-                    .putExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES, floatArrayOf(0.9f))
-                setResult(RESULT_OK, data)
-                finish()
-            }
-            Dictation.Outcome.Cancelled -> {}
-            Dictation.Outcome.NoSpeech -> { phase = Phase.ERROR; message = R.string.heard_nothing; partial = "" }
-            is Dictation.Outcome.Failed -> {
-                phase = Phase.ERROR
-                partial = ""
-                message = when (outcome.error) {
-                    Dictation.Error.NOT_CONFIGURED -> R.string.not_configured
-                    Dictation.Error.NO_PERMISSION -> R.string.mic_permission_needed
-                    Dictation.Error.NETWORK -> R.string.error_network
-                    else -> R.string.error_server
-                }
-            }
-        }
+    private fun returnText(text: String) {
+        val data = Intent()
+            .putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(text))
+            .putExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES, floatArrayOf(0.9f))
+        setResult(RESULT_OK, data)
+        finish()
     }
 
     private fun cancelAndClose() {
-        dictation?.cancel()
+        model.cancel()
         setResult(RESULT_CANCELED)
         finish()
     }
@@ -154,13 +126,16 @@ class VoiceInputActivity : ComponentActivity() {
                     Modifier.padding(24.dp).navigationBarsPadding().fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val phase = model.phase
+                    val partial = model.partial
                     val status = when (phase) {
                         Phase.IDLE -> stringResource(R.string.tap_to_speak)
                         Phase.LISTENING -> prompt ?: stringResource(R.string.listening)
                         Phase.TRANSCRIBING -> stringResource(R.string.transcribing)
-                        Phase.ERROR -> stringResource(message ?: R.string.error_server)
+                        Phase.ERROR -> stringResource(model.error)
                     }
-                    Text(status, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    Text(status, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     if (partial.isNotEmpty() && (phase == Phase.LISTENING || phase == Phase.TRANSCRIBING)) {
                         Spacer(Modifier.height(12.dp))
                         Text(
@@ -170,22 +145,22 @@ class VoiceInputActivity : ComponentActivity() {
                         )
                     }
                     Spacer(Modifier.height(24.dp))
-                    val scale by animateFloatAsState(if (phase == Phase.LISTENING) 1f + level * 0.6f else 1f, label = "level")
+                    val scale by animateFloatAsState(if (phase == Phase.LISTENING) 1f + model.level * 0.6f else 1f, label = "level")
                     val color = if (phase == Phase.LISTENING) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     Box(contentAlignment = Alignment.Center) {
                         Box(Modifier.size(96.dp).scale(scale).background(color.copy(alpha = 0.18f), CircleShape))
                         Box(
                             Modifier.size(72.dp).background(color, CircleShape).clickable {
                                 when (phase) {
-                                    Phase.LISTENING -> dictation?.stop()
-                                    Phase.IDLE, Phase.ERROR -> if (VoiceRecorder.hasPermission(this@VoiceInputActivity)) start()
-                                        else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                                    Phase.LISTENING -> model.stop()
+                                    Phase.IDLE, Phase.ERROR -> startOrAsk()
                                     Phase.TRANSCRIBING -> {}
                                 }
                             },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.ime_mic),
+                            Icon(painterResource(R.drawable.ic_mic), stringResource(
+                                if (phase == Phase.LISTENING) R.string.ime_mic_stop else R.string.ime_mic_start),
                                 tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(36.dp))
                         }
                     }

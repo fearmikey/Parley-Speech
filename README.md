@@ -65,7 +65,8 @@ with Kokoro voices and faster-whisper), not to Google.
   when the server is out of reach. Can be turned off or cleared, and common navigation prompts can be
   downloaded ahead of time.
 - **Backup voice**: optionally, another text-to-speech engine on the phone speaks when your server
-  can't be reached, so navigation never goes silent.
+  can't be reached, refuses the API key, fails or takes too long, so navigation doesn't go silent.
+  Parley tells you why.
 - **Pronunciation fixes**: map abbreviations (St, Dr, Ave, I-35, US-75, N/S/E/W, mi/ft) are read in
   full, and you can add your own words.
 - **Long texts start fast**: text is spoken sentence by sentence, with the next sentence fetched while
@@ -73,13 +74,15 @@ with Kokoro voices and faster-whisper), not to Google.
 - **Per-app voices**: give an app (maps, a reader) its own voice or speed.
 - **Voice typing keyboard** ("Parley voice typing"): dictate messages in any app. It keeps listening
   between sentences, adds spaces and capitalization, and has space, delete, enter and a key to switch
-  back to your normal keyboard.
+  back to your normal keyboard. In password fields it waits until you tap the mic. When the server
+  fails, Try again sends the same recording once more.
 - **Live text and voice commands**: your words appear while you talk (keyboard, voice input box and
   the recognizer's partial results), and the keyboard understands "new line", "new paragraph",
-  "period", "comma", "question mark", "exclamation point", "delete that" and "send". Both can be
-  turned off.
+  "period", "comma", "question mark", "exclamation point", "delete that" and "send". Commands count when
+  you say them on their own or after a clear pause ("send" only on its own). Both can be turned off.
 - **Custom words**: names and terms you want spelled your way are sent to Whisper as its prompt
-  (Speaches and OpenAI-compatible servers; Open WebUI doesn't pass them on). Full Whisper models
+  (Speaches and OpenAI-compatible servers; Open WebUI doesn't pass them on). Only the newest words that
+  fit in about 80 characters are sent, because long lists can garble the text. Full Whisper models
   follow them much better than distilled ones.
 - **System speech recognizer and voice input**: apps that use Android's SpeechRecognizer or the
   "Speak now" voice input intent use Parley Speech.

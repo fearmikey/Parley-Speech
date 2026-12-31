@@ -4,10 +4,64 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The backup voice now also speaks when the server refuses the API key, answers with an error, sends no
+  speech or takes too long (5 seconds for a prompt, up to 13 for a very long sentence). It adds the reason
+  after the text, at most once an hour, and the home screen shows it, so a wrong key doesn't go unnoticed.
+
 ### Fixed
 
 - Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says
-  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word.
+  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word. It now
+  also says so when you leave while still talking, or when you lock the phone.
+- A cut-off reply from the speech server no longer crashes the app, the keyboard and the voice box, and
+  a web page (a login or proxy page) is no longer typed as if you had said it. Both now say that the
+  address didn't answer like a speech server.
+- Dictation errors name the cause: a refused API key and a microphone that can't be used have their
+  own messages.
+- Web pages and other apps that keep several fields in one view: a phrase no longer lands in another
+  field you tapped while it was being transcribed.
+- Voice input box: turning the phone keeps the recording, its text and its status.
+- Short phrases: "thank you", "bye" and "you" are typed when you say them, and never for silence.
+  Words spoken the moment you tap the mic are no longer lost. Stopping in silence types nothing.
+- Voice keyboard: dictating into the middle of a sentence adds the missing space and leaves out the
+  extra period, and no space goes after an opening bracket or quote.
+- Voice keyboard: saying "period" or "question mark" by itself replaces the mark that is already there.
+- Voice keyboard: Delete removes a whole emoji, and works from a screen reader.
+- Voice keyboard: it says when "delete that" has nothing to delete and when it heard nothing. While the
+  server is working, tap the mic twice to cancel. Test microphone on the home screen has Cancel too.
+- Voice keyboard: password fields don't start listening by themselves, and what you say there isn't
+  shown on the keyboard.
+- Voice keyboard: the status is right after turning the phone, screen readers announce it, the mic
+  button says what it does, and the key labels fit at large font sizes.
+- Voice commands no longer eat ordinary words: "please do not delete that", "the Victorian period" and
+  "we are on a new line" are typed as said. A command counts when you say it on its own or after a
+  clear pause.
+- Voice keyboard: after a failed dictation, "Try again" sends the same recording again. It is kept in
+  memory only, until you dictate again, leave the field or close the keyboard, and never for passwords.
+- Custom words: a long list no longer turns dictation into repeated or missing words. Only the newest
+  words that fit in about 80 characters are sent; your whole list stays saved.
+- Speech that fails before the first sound is now reported to the app that asked for it. With the server
+  down, a wrong key or a server error, the Speak button used to stay on Stop, Read with Parley kept saying
+  "Getting the voice ready…" and other apps waited forever.
+- A reply without any sound, or a web page instead of audio, counts as an error instead of silence.
+- Read with Parley keeps reading when you turn the phone, instead of starting over, and says "No text to
+  read" for text that is only emoji.
+- Backup addresses: Connect tries the next address when the main one goes down right after it was used.
+  Speech and recordings still go out only once if the server may already have them.
+- "Connected" goes away when you change the address, key or server type, or when the server stops
+  answering. The home screen and the setup guide show it too.
+- Check now says when the server refused the API key, isn't a speech server or answered with an error.
+- Connect explains problems in plain words (wrong server type, http instead of https, a web page, no
+  answer...), with the technical details one tap away.
+- A server without voices gives a warning and no longer erases your voice choice.
+- Navigation phrases: the count is right after you clear saved phrases during the download, and the
+  message says which voice and speed they are for and when you need to download them again.
+- Try a sentence says when the text is too long.
+- Servers that redirect http to https work for speech and dictation too. Your key, text and recordings
+  never follow a redirect to another server or from https to http.
+- Very long text without spaces no longer breaks an emoji in two.
 - "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
   there, use Share and pick Parley Speech.
 - Setup: Allow did nothing after you had refused the microphone twice. It now becomes Open settings and
