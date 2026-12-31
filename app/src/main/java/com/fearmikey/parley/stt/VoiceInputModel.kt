@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -24,7 +25,7 @@ class VoiceInputModel(app: Application) : AndroidViewModel(app) {
     var level by mutableFloatStateOf(0f)
         private set
     /** What went wrong (string resource) while [phase] is ERROR. */
-    var error by mutableStateOf(R.string.error_server)
+    var error by mutableIntStateOf(R.string.error_server)
         private set
     /** Live text while the user talks ("" until the first interim result). */
     var partial by mutableStateOf("")

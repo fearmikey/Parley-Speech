@@ -71,6 +71,9 @@ class VoiceImeService : InputMethodService() {
     private var checkingField = false
     private var held: Dictation.Outcome? = null
     private val fieldCheckTimeout = Runnable { finishFieldCheck() }
+    /** The cursor jumped without a restart so far: scrolling, or a tap whose restart is still on its way. */
+    private var jumping = false
+    private val jumpTimeout = Runnable { deliverHeld() }
 
     private lateinit var status: TextView
     private lateinit var mic: ImageButton
@@ -158,6 +161,7 @@ class VoiceImeService : InputMethodService() {
         box = null
         cursor = null
         placeKnown = false
+        jumping = false
         currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR)
     }
 
@@ -166,7 +170,11 @@ class VoiceImeService : InputMethodService() {
         val field = if (Build.VERSION.SDK_INT >= 33) info.editorBoundsInfo?.editorBounds?.let { RectF(it) } else null
         val x = info.insertionMarkerHorizontal
         // Right after a tap on another field, browsers report its cursor with the old field's box.
-        if (field != null && !x.isNaN() && !field.contains(x, info.insertionMarkerTop) && !field.contains(x, info.insertionMarkerBottom)) return
+        if (field != null && !x.isNaN() && !field.contains(x, info.insertionMarkerTop) && !field.contains(x, info.insertionMarkerBottom)) {
+            jumping = true
+            return
+        }
+        jumping = false
         val points = floatArrayOf(x, info.insertionMarkerTop, x, info.insertionMarkerBottom)
         info.matrix.mapPoints(points)
         cursor = if (x.isNaN()) null else CursorSpot(points[0], points[1], points[3])
@@ -219,6 +227,7 @@ class VoiceImeService : InputMethodService() {
 
     private fun startFieldCheck() {
         checkingField = true
+        main.removeCallbacks(jumpTimeout)
         main.removeCallbacks(fieldCheckTimeout)
         if (placeKnown) finishFieldCheck() else main.postDelayed(fieldCheckTimeout, FIELD_CHECK_MS)
     }
@@ -227,17 +236,20 @@ class VoiceImeService : InputMethodService() {
         main.removeCallbacks(fieldCheckTimeout)
         checkingField = false
         val then = phraseField
-        val outcome = held
-        held = null
         if (then == null || SameField.isSame(then, fieldState())) {
-            val d = dictation
-            if (outcome != null && d != null) onOutcome(d, outcome)
+            deliverHeld()
             return
         }
         lostPhrase.lost(SystemClock.elapsedRealtime())
         stopAll()
         commits.clear()
         if (continuous && !isPassword(currentInputEditorInfo)) startListening()
+    }
+
+    private fun deliverHeld() {
+        val outcome = held ?: return
+        held = null
+        dictation?.let { onOutcome(it, outcome, fieldChecked = true) }
     }
 
     private fun isPassword(info: EditorInfo?): Boolean {
@@ -309,9 +321,16 @@ class VoiceImeService : InputMethodService() {
         phraseField = fieldState()
     }
 
-    private fun onOutcome(d: Dictation, outcome: Dictation.Outcome) {
+    private fun onOutcome(d: Dictation, outcome: Dictation.Outcome, fieldChecked: Boolean = false) {
         if (dictation !== d) return
         if (checkingField) { held = outcome; return }
+        val field = phraseField
+        if (!fieldChecked && outcome is Dictation.Outcome.Text && field != null && (jumping || !SameField.isSame(field, fieldState()))) {
+            // The user may have just tapped another field: give its restart a moment to arrive.
+            held = outcome
+            main.postDelayed(jumpTimeout, FIELD_CHECK_MS)
+            return
+        }
         val spoken = spoke
         dictation = null
         notice = null
@@ -384,6 +403,7 @@ class VoiceImeService : InputMethodService() {
         held = null
         cancelAskedAt = null
         main.removeCallbacks(fieldCheckTimeout)
+        main.removeCallbacks(jumpTimeout)
     }
 
     /**
