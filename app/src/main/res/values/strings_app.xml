@@ -98,6 +98,12 @@
     </plurals>
     <string name="nav_phrases_changed">The saved phrases are for %1$s at %2$s. You changed the voice, speed or pronunciation, so download them again.</string>
 
+    <!-- Speech area: why the backup voice speaks -->
+    <string name="backup_because_key">Your speech server refused the API key, so the backup voice is speaking.</string>
+    <string name="backup_because_error">Your speech server answered with an error, so the backup voice is speaking.</string>
+    <string name="backup_because_slow">Your speech server took too long to answer, so the backup voice is speaking.</string>
+    <string name="backup_because_not_speech">Your speech server didn\'t send any speech, so the backup voice is speaking.</string>
+
     <string name="section_tts">Text-to-speech</string>
     <string name="voice">Voice</string>
     <string name="choose_voice">Choose a voice</string>
@@ -136,8 +142,8 @@
     <string name="pronunciation_result">Sent to the server as: %1$s</string>
     <string name="more_voice_options">More voice options</string>
     <string name="more_voice_options_summary">Backup voice, per-app voices, navigation phrases</string>
-    <string name="backup_voice">Backup voice when the server can\'t be reached</string>
-    <string name="backup_voice_summary">When your server is down and a phrase isn\'t saved on the phone, this voice speaks instead, so navigation never goes silent. The text then goes to that engine, so pick one that works offline if that matters to you.</string>
+    <string name="backup_voice">Backup voice for when the server fails</string>
+    <string name="backup_voice_summary">When your server can\'t be reached, refuses the API key, answers with an error or takes too long, and a phrase isn\'t saved on the phone, this voice speaks instead, so navigation doesn\'t go silent. Parley tells you when it\'s not just the connection. The text then goes to that engine, so pick one that works offline if that matters to you.</string>
     <string name="backup_suggest">%1$s is installed and can be the backup.</string>
     <string name="backup_none_installed">No other text-to-speech engine is installed. Install one, for example RHVoice or eSpeak NG, to use it as a backup.</string>
     <string name="app_voices">Per-app voices</string>

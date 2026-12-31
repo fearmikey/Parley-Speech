@@ -44,12 +44,12 @@ object ServerSynth {
      */
     fun fetch(
         s: AppSettings, cache: TtsCache, text: String, p: VoiceParams, tmpDir: File,
-        track: (SpeechAudio?) -> Unit = {},
+        client: SpeechClient = SpeechClient(s.server), track: (SpeechAudio?) -> Unit = {},
     ): Clip {
         val useCache = s.cacheEnabled && TtsCache.cacheable(text)
         val key = cache.key(p.model, p.voiceId, p.speed, text)
         if (useCache) cache.get(key)?.let { return Clip(it.sampleRate, it.pcm) }
-        val clip = SpeechClient(s.server).synthesize(text, p.model, p.voiceId, p.speed, connectTimeoutMs = CONNECT_TIMEOUT_MS)
+        val clip = client.synthesize(text, p.model, p.voiceId, p.speed, connectTimeoutMs = CONNECT_TIMEOUT_MS)
             .use { audio ->
                 track(audio)
                 try {

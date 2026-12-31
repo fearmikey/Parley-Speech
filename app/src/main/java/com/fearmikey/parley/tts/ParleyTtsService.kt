@@ -1,18 +1,24 @@
 package com.fearmikey.parley.tts
 
 import android.media.AudioFormat
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
 import android.speech.tts.TextToSpeechService
 import android.speech.tts.Voice
 import android.util.Log
+import android.widget.Toast
+import com.fearmikey.parley.R
 import com.fearmikey.parley.audio.AudioDecoder
 import com.fearmikey.parley.audio.Wav
 import com.fearmikey.parley.data.AppSettings
 import com.fearmikey.parley.data.TtsExtras
 import com.fearmikey.parley.net.ServerException
+import com.fearmikey.parley.net.ServerRoute
 import com.fearmikey.parley.net.SpeechAudio
 import com.fearmikey.parley.net.SpeechClient
 import com.fearmikey.parley.net.TtsVoiceInfo
@@ -22,23 +28,21 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.Collections
 import java.util.Locale
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.Executors
-import java.util.concurrent.Future
 
 /**
  * The system text-to-speech engine. Android calls onSynthesizeText on a single worker thread, one
  * utterance at a time. The text is normalized (pronunciation fixes), split into sentences when
  * long, and each piece is streamed to the callback as the server produces it (Speaches) or decoded
  * first (Open WebUI MP3), while the next piece is fetched on a background thread. Short pieces are
- * cached for instant/offline replay. When the server can't be reached and a piece isn't cached,
- * the user's backup engine speaks the rest.
+ * cached for instant/offline replay. When the server can't be reached, refuses, fails or is too slow
+ * ([SlowLimit]) and a piece isn't cached, the user's backup engine speaks the rest.
  */
 class ParleyTtsService : TextToSpeechService() {
 
     @Volatile private var stopped = false
     private val open: MutableSet<SpeechAudio> = Collections.synchronizedSet(mutableSetOf())
-    private val aheadExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "parley-tts-ahead").apply { isDaemon = true } }
+    /** Requests of the current utterance that may still be waiting for the server. */
+    private val requests: MutableSet<PendingAudio<*>> = Collections.synchronizedSet(mutableSetOf())
     @Volatile private var backup: BackupEngine? = null
     private var currentLocale: Locale = Locale.US
 
@@ -91,11 +95,24 @@ class ParleyTtsService : TextToSpeechService() {
     override fun onStop() {
         stopped = true
         synchronized(open) { open.toList() }.forEach { runCatching { it.close() } }
+        dropRequests()
         backup?.stop()
     }
 
+    private fun dropRequests() {
+        val all = synchronized(requests) { requests.toList().also { requests.clear() } }
+        all.forEach { it.abandon() }
+    }
+
+    private fun <T : Any> request(client: SpeechClient, discard: (T) -> Unit, load: () -> T): PendingAudio<T> {
+        val r = PendingAudio(client::cancel, discard, load)
+        requests += r
+        if (stopped) r.abandon()
+        return r
+    }
+
     override fun onDestroy() {
-        aheadExecutor.shutdownNow()
+        dropRequests()
         backup?.shutdown()
         super.onDestroy()
     }
@@ -129,14 +146,15 @@ class ParleyTtsService : TextToSpeechService() {
         }
         val out = Output(callback)
         var index = 0
-        var next: Future<Clip>? = null
+        var next: PendingAudio<Clip>? = null
         try {
             while (index < pieces.size) {
                 if (stopped) return
                 val pending = next
                 next = null
                 if (pending != null) {
-                    val clip = try { pending.get() } catch (e: ExecutionException) { throw e.cause ?: e }
+                    val clip = pending.await(slowLimit(s, pieces[index]))
+                    BackupNotice.solved()
                     next = fetchAhead(s, pieces, index + 1, params)
                     Log.d(TAG, "piece ${index + 1}/${pieces.size}: playing")
                     if (!out.play(clip)) return
@@ -148,26 +166,28 @@ class ParleyTtsService : TextToSpeechService() {
             }
             out.done()
         } catch (e: Exception) {
-            next?.cancel(true)
-            next = null
+            dropRequests()
             if (stopped) return
             Log.w(TAG, "synthesis failed: ${e.javaClass.simpleName}: ${e.message}")
-            val unreachable = Failures.isUnreachable(e)
-            if (unreachable) serverDownUntil = System.currentTimeMillis() + SERVER_DOWN_MS
-            if (unreachable && speakWithBackup(s, pieces.drop(index), request, userSpeed, out)) {
+            // Not when the pause itself ended this one, or steady prompts would extend it forever.
+            if (Failures.isUnreachable(e) && e !== down?.error) {
+                if (e is SlowServerException) ServerRoute.tooSlow(s.server)
+                down = Down(e, System.currentTimeMillis() + SERVER_DOWN_MS, ServerRoute.ticket())
+            }
+            if (speakWithBackup(s, pieces.drop(index), request, userSpeed, out, BackupReason.of(e))) {
                 if (!stopped) out.done()
                 return
             }
             if (!stopped) callback.fail(
                 when (e) {
-                    is SocketTimeoutException -> TextToSpeech.ERROR_NETWORK_TIMEOUT
+                    is SocketTimeoutException, is SlowServerException -> TextToSpeech.ERROR_NETWORK_TIMEOUT
                     is ServerException -> TextToSpeech.ERROR_SERVICE
                     is IOException -> TextToSpeech.ERROR_NETWORK
                     else -> TextToSpeech.ERROR_SYNTHESIS
                 },
             )
         } finally {
-            next?.cancel(true)
+            dropRequests()
         }
     }
 
@@ -176,7 +196,7 @@ class ParleyTtsService : TextToSpeechService() {
      * the following piece as soon as this one's reply begins. Returns the ahead-fetch (null when
      * this was the last piece); check [stopped] afterwards.
      */
-    private fun speakPiece(s: AppSettings, pieces: List<String>, index: Int, p: VoiceParams, out: Output): Future<Clip>? {
+    private fun speakPiece(s: AppSettings, pieces: List<String>, index: Int, p: VoiceParams, out: Output): PendingAudio<Clip>? {
         val piece = pieces[index]
         val cache = parley.ttsCache
         val useCache = s.cacheEnabled && TtsCache.cacheable(piece)
@@ -187,25 +207,32 @@ class ParleyTtsService : TextToSpeechService() {
             out.play(Clip(e.sampleRate, e.pcm))
             return ahead
         }
-        if (backupPackage(s) != null && System.currentTimeMillis() < serverDownUntil) {
-            throw java.net.ConnectException("server marked unreachable")
+        if (backupPackage(s) != null) down?.let {
+            // Not after the user changed the address or key.
+            if (System.currentTimeMillis() < it.until && it.ticket == ServerRoute.ticket()) throw it.error
         }
         Log.d(TAG, "piece ${index + 1}/${pieces.size}: request (${piece.length} chars)")
-        SpeechClient(s.server).synthesize(piece, p.model, p.voiceId, p.speed, connectTimeoutMs = ServerSynth.CONNECT_TIMEOUT_MS).use { audio ->
+        val client = SpeechClient(s.server)
+        val reply = request<SpeechAudio>(client, { it.close() }) {
+            val a = client.synthesize(piece, p.model, p.voiceId, p.speed, connectTimeoutMs = ServerSynth.CONNECT_TIMEOUT_MS)
+            if (a is SpeechAudio.Pcm) a.started() else a
+        }
+        reply.await(slowLimit(s, piece)).use { audio ->
             open += audio
             try {
-                serverDownUntil = 0L
+                down = null
                 Log.d(TAG, "piece ${index + 1}/${pieces.size}: playing")
                 when (audio) {
                     is SpeechAudio.Pcm -> {
                         // Ask for the next piece once this one's first audio arrives: asking at once
                         // would make the server generate both at the same time and delay this one.
-                        var ahead: Future<Clip>? = null
+                        var ahead: PendingAudio<Clip>? = null
                         var asked = false
                         val kept = out.stream(audio) { asked = true; ahead = fetchAhead(s, pieces, index + 1, p) }
                         if (kept != null) ServerSynth.requireAudio(piece, kept)
                         if (!asked) ahead = fetchAhead(s, pieces, index + 1, p)
                         if (kept == null) return ahead
+                        BackupNotice.solved()
                         if (useCache && !stopped && kept.size < MAX_CACHE_PCM) cache.put(key, TtsCache.Entry(audio.sampleRate, kept))
                         return ahead
                     }
@@ -214,6 +241,7 @@ class ParleyTtsService : TextToSpeechService() {
                         val decoded = AudioDecoder.decode(audio.bytes, cacheDir)
                         if (stopped) return ahead
                         ServerSynth.requireAudio(piece, decoded.pcm)
+                        BackupNotice.solved()
                         if (useCache) cache.put(key, TtsCache.Entry(decoded.sampleRate, decoded.pcm))
                         out.play(Clip(decoded.sampleRate, decoded.pcm))
                         return ahead
@@ -226,27 +254,19 @@ class ParleyTtsService : TextToSpeechService() {
     }
 
     /** One request ahead: fetches pieces[index] on the background thread (null past the end). */
-    private fun fetchAhead(s: AppSettings, pieces: List<String>, index: Int, p: VoiceParams): Future<Clip>? {
+    private fun fetchAhead(s: AppSettings, pieces: List<String>, index: Int, p: VoiceParams): PendingAudio<Clip>? {
         if (index >= pieces.size) return null
-        return aheadExecutor.submit<Clip> {
+        val client = SpeechClient(s.server)
+        return request(client, {}) {
             Log.d(TAG, "piece ${index + 1}/${pieces.size}: fetching ahead (${pieces[index].length} chars)")
-            var mine: SpeechAudio? = null
-            ServerSynth.fetch(s, parley.ttsCache, pieces[index], p, cacheDir) { a ->
-                if (a != null) {
-                    mine = a
-                    open += a
-                    if (stopped) a.close()
-                } else {
-                    mine?.let { open -= it }
-                }
-            }
+            ServerSynth.fetch(s, parley.ttsCache, pieces[index], p, cacheDir, client)
         }
     }
 
     private fun backupPackage(s: AppSettings): String? = s.backupEngine.takeIf { it.isNotEmpty() && it != packageName }
 
     /** Speaks [pieces] with the backup engine. False when none is set or it failed. */
-    private fun speakWithBackup(s: AppSettings, pieces: List<String>, request: SynthesisRequest, userSpeed: Float, out: Output): Boolean {
+    private fun speakWithBackup(s: AppSettings, pieces: List<String>, request: SynthesisRequest, userSpeed: Float, out: Output, reason: BackupReason?): Boolean {
         val pkg = backupPackage(s) ?: return false
         val engine = backup?.takeIf { it.pkg == pkg } ?: run {
             backup?.shutdown()
@@ -255,13 +275,28 @@ class ParleyTtsService : TextToSpeechService() {
         val lang = request.language.orEmpty()
         val locale = if (lang.isEmpty()) null else Locale(lang, request.country.orEmpty())
         val rate = VoiceLocales.speed(userSpeed, request.speechRate)
-        Log.i(TAG, "server unreachable; speaking ${pieces.size} piece(s) with backup engine $pkg")
+        Log.i(TAG, "server failed; speaking ${pieces.size} piece(s) with backup engine $pkg")
+        var told = reason == null
         for (piece in pieces) {
             if (stopped) return true
             val clip = engine.synthesize(piece, locale, rate, cacheDir) ?: return stopped
+            if (!told) { told = true; tellUser(reason!!) }
             if (!out.play(clip)) return true
         }
         return true
+    }
+
+    /** Waiting time for the first audio of [piece]; null (as long as it takes) without a backup voice. */
+    private fun slowLimit(s: AppSettings, piece: String): Long? = if (backupPackage(s) == null) null else SlowLimit.ms(piece.length)
+
+    /**
+     * Says why another voice is speaking: on Parley's home screen, and as a toast, which needs no
+     * permission (Android may drop it while neither Parley nor the speaking app is in front).
+     */
+    private fun tellUser(reason: BackupReason) {
+        if (!BackupNotice.report(reason, SystemClock.elapsedRealtime())) return
+        val text = getString(reason.text)
+        Handler(Looper.getMainLooper()).post { Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show() }
     }
 
     /** Records the calling app in "recent apps" and returns its package (null for Parley itself). */
@@ -347,15 +382,17 @@ class ParleyTtsService : TextToSpeechService() {
         }
     }
 
+    private class Down(val error: Exception, val until: Long, val ticket: Int)
+
     companion object {
         private const val TAG = "ParleyTts"
         private const val MAX_CACHE_PCM = 4 * 1024 * 1024
         private const val SERVER_DOWN_MS = 20_000L
 
         /**
-         * After a failed connection, go straight to the backup voice until then (no 3 s wait per
-         * prompt). Process-wide: apps often bind a fresh engine instance per utterance.
+         * After a failed connection or a slow reply, go straight to the backup voice for a while (no
+         * wait per prompt). Process-wide: apps often bind a fresh engine instance per utterance.
          */
-        @Volatile private var serverDownUntil = 0L
+        @Volatile private var down: Down? = null
     }
 }

@@ -87,6 +87,16 @@ object ServerRoute {
      * ignores bursts of callbacks.
      */
     fun networkChanged(cfg: ServerConfig) {
+        checkSoon(cfg, NETWORK_SETTLE_MS)
+    }
+
+    /**
+     * A request was given up because it took too long. With several addresses a dead one may be the
+     * reason, and the request never got to the next: find the one that works for the next request.
+     */
+    fun tooSlow(cfg: ServerConfig) = checkSoon(cfg, 0)
+
+    private fun checkSoon(cfg: ServerConfig, delayMs: Long) {
         if (cfg.urls.size < 2) return
         val now = System.currentTimeMillis()
         synchronized(this) {
@@ -95,7 +105,7 @@ object ServerRoute {
         }
         val t = ticket()
         thread(name = "parley-netcheck", isDaemon = true) {
-            Thread.sleep(NETWORK_SETTLE_MS)
+            Thread.sleep(delayMs)
             best(cfg)?.let { answered(it.url, it.problem, t) }
         }
     }

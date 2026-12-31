@@ -2,8 +2,11 @@ package com.fearmikey.parley.net
 
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
+import java.io.SequenceInputStream
 import java.net.HttpURLConnection
 
 class ServerException(val code: Int, message: String) : IOException(message)
@@ -13,6 +16,14 @@ sealed interface SpeechAudio : AutoCloseable {
     /** Raw signed 16-bit little-endian mono PCM, streamed while the server generates it. */
     class Pcm(val sampleRate: Int, val stream: InputStream, private val conn: HttpURLConnection) : SpeechAudio {
         override fun close() { runCatching { stream.close() }; conn.disconnect() }
+
+        /** Waits for the first audio and returns the same reply, with nothing lost. */
+        fun started(): Pcm {
+            val first = ByteArray(4096)
+            val n = stream.read(first)
+            if (n <= 0) return Pcm(sampleRate, ByteArrayInputStream(ByteArray(0)), conn)
+            return Pcm(sampleRate, SequenceInputStream(ByteArrayInputStream(first, 0, n), stream), conn)
+        }
     }
 
     /** A complete encoded file (WAV, MP3, ...) that must be decoded. */
@@ -28,6 +39,14 @@ sealed interface SpeechAudio : AutoCloseable {
  */
 class SpeechClient(private val cfg: ServerConfig) {
     private val ticket = ServerRoute.ticket()
+    @Volatile private var call: HttpCall? = null
+    @Volatile private var cancelled = false
+
+    /** Breaks off the running request; it then fails without counting against the server. */
+    fun cancel() {
+        cancelled = true
+        call?.cancel()
+    }
 
     /**
      * Synthesizes [text]. Speaches gets `response_format=pcm` at [sampleRate] so audio streams;
@@ -173,13 +192,15 @@ class SpeechClient(private val cfg: ServerConfig) {
         val order = ServerRoute.order(urls)
         val timeout = ServerSelector.connectTimeout(connectTimeoutMs, urls.size)
         val call = HttpCall(method, cfg.apiKey, timeout, readTimeoutMs, contentType, body)
+        this.call = call
+        if (cancelled) throw InterruptedIOException("cancelled")
         var last: IOException? = null
         for ((i, base) in order.withIndex()) {
             val hasNext = i < order.size - 1
             val conn = try {
                 call.send(url(cfg.copy(baseUrl = base)))
             } catch (e: SendException) {
-                if (Failover.isInterrupted(e.error)) throw e.error
+                if (Failover.isInterrupted(e.error) || call.cancelled) throw e.error
                 last = e.error
                 if (Failover.canTryNext(method, e.stage, e.error)) continue else break
             } catch (e: RedirectException) {
