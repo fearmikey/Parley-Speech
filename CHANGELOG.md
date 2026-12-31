@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Improved
+
+- The backup voice now also speaks when the server refuses the API key, answers with an error, sends no
+  speech or takes too long (5 seconds for a prompt, up to 13 for a very long sentence). It adds the reason
+  after the text, at most once an hour, and the home screen shows it, so a wrong key doesn't go unnoticed.
+
 ### Fixed
 
 - Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says

@@ -121,6 +121,7 @@ fun HomeScreen(
                 } else stringResource(R.string.server_not_set),
                 onClick = onOpenServer,
             )
+            BackupNoticeCard()
 
             // --- Voice ------------------------------------------------------------------------
             Section(stringResource(R.string.section_tts)) {

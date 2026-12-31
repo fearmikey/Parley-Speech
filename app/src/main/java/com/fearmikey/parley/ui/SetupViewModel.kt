@@ -23,6 +23,7 @@ import com.fearmikey.parley.net.SpeechClient
 import com.fearmikey.parley.net.TtsVoiceInfo
 import com.fearmikey.parley.parley
 import com.fearmikey.parley.stt.Dictation
+import com.fearmikey.parley.tts.BackupNotice
 import com.fearmikey.parley.tts.NavPhrases
 import com.fearmikey.parley.tts.ServerSynth
 import com.fearmikey.parley.tts.VoiceLocales
@@ -117,7 +118,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         connectJob?.cancel()
         // Editing a backup address says nothing against the address that works.
         val keep = sameMain && ServerState.of(new, ServerRoute.status.value).good
-        if (!keep) ServerRoute.forget()
+        if (!keep) { ServerRoute.forget(); BackupNotice.settingsChanged() }
         _ui.update {
             val ok = keep && it.connectOk
             it.copy(connecting = false, connectOk = ok, connectMessage = it.connectMessage.takeIf { ok }, connectDetail = null)

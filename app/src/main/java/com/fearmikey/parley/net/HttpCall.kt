@@ -82,6 +82,18 @@ internal class HttpCall(
     private val contentType: String? = null,
     private val body: ByteArray? = null,
 ) {
+    @Volatile private var current: HttpURLConnection? = null
+
+    /** Set by [cancel]: whatever fails from then on says nothing about the server. */
+    @Volatile var cancelled = false
+        private set
+
+    /** Breaks off the request or the reply being read. Safe from any thread, but may block briefly. */
+    fun cancel() {
+        cancelled = true
+        current?.disconnect()
+    }
+
     /** Returns the connection with its status read (any status). Throws [SendException] or [RedirectException]. */
     fun send(address: String): HttpURLConnection {
         var url = parse(address)
@@ -99,7 +111,13 @@ internal class HttpCall(
 
     private fun sendOnce(url: URL): HttpURLConnection {
         val conn = try {
-            (url.openConnection() as HttpURLConnection).also { configure(it); it.connect() }
+            (url.openConnection() as HttpURLConnection).also {
+                configure(it)
+                current = it
+                it.connect()
+                if (cancelled) it.disconnect() // cancelled while connecting: the server gets no request
+                if (cancelled) throw InterruptedIOException("cancelled")
+            }
         } catch (e: IOException) {
             throw SendException(Failover.Stage.CONNECT, e)
         } catch (e: RuntimeException) { // e.g. IllegalArgumentException for a host name with a space

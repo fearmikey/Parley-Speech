@@ -124,10 +124,16 @@ voice > language pick) and speed (per-app speed or the user's, times the app's r
 piece: cache hit, or a server request (3 s connect timeout) streamed into the callback while the next
 piece is fetched on a background thread (Speaches: once the current piece's first audio arrives, so
 the server doesn't generate both at once; Open WebUI: right away). One `callback.start` at the first
-clip's rate; later clips with another rate are resampled. If the server is unreachable (connect
-refused/timeout, DNS, dropped connection, 502/503/504), the remaining pieces go to the backup engine
-(`BackupEngine`: `synthesizeToFile` -> WAV -> PCM into the same callback); for 20 s after such a
-failure, uncached prompts skip the server and go straight to the backup. The cache key is the
+clip's rate; later clips with another rate are resampled. With a backup voice set, any server failure
+(not reached, key refused, 4xx/5xx, no speech in the reply, no first audio within `SlowLimit`: 5 s, plus
+40 ms per character above 100) hands the remaining pieces to the backup engine (`BackupEngine`:
+`synthesizeToFile` -> WAV -> PCM into the same callback; approved by the owner). Each request runs on its
+own thread (`PendingAudio`); one that is given up is cancelled and its late reply thrown away, so it can't
+play over the backup. For 20 s after an unreachable or slow server, uncached prompts go straight to the
+backup; after an error reply the server is asked again. `BackupNotice` says why (not for a server that
+just can't be reached): the backup voice adds the reason after the text, at most once an hour per reason,
+and the home screen shows a card until the server speaks again. No notification, because that would need
+a new permission; without it Android also drops toasts while another app is in front (tested on 14). The cache key is the
 normalized piece with whitespace collapsed and a trailing period dropped, shared with "Download
 navigation phrases" so prefetched prompts hit.
 
