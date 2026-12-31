@@ -29,6 +29,13 @@ All notable changes to this project will be documented in this file.
   shown on the keyboard.
 - Voice keyboard: the status is right after turning the phone, screen readers announce it, the mic
   button says what it does, and the key labels fit at large font sizes.
+- Voice commands no longer eat ordinary words: "please do not delete that", "the Victorian period" and
+  "we are on a new line" are typed as said. A command counts when you say it on its own or after a
+  clear pause.
+- Voice keyboard: after a failed dictation, "Try again" sends the same recording again. It is kept in
+  memory only, until you dictate again, leave the field or close the keyboard, and never for passwords.
+- Custom words: a long list no longer turns dictation into repeated or missing words. Only the newest
+  words that fit in about 80 characters are sent; your whole list stays saved.
 - "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
   there, use Share and pick Parley Speech.
 

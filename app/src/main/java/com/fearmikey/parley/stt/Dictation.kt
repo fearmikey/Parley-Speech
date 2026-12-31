@@ -27,9 +27,12 @@ class Dictation(
     private val language: String? = null,
     silenceMs: Int = 1_500,
     maxDurationMs: Int = 60_000,
+    /** Keep a recording that couldn't be transcribed (in memory only), for [retry]. */
+    private val keepFailed: Boolean = false,
 ) {
     sealed interface Outcome {
-        data class Text(val text: String, val audioSec: Double) : Outcome
+        /** [lastPart] = what was said after the last clear pause, see [run]. */
+        data class Text(val text: String, val audioSec: Double, val lastPart: String? = null) : Outcome
         data object NoSpeech : Outcome
         data object Cancelled : Outcome
         data class Failed(val error: Error, val message: String) : Outcome
@@ -75,8 +78,13 @@ class Dictation(
     /**
      * Records one utterance and transcribes it. With [partials] (and live text on in the
      * settings), [Listener.onPartial] gets interim text while the user talks.
+     *
+     * When [wantsLastPart] says so for the final text and there was a clear pause in the recording,
+     * the part after the pause is transcribed again on its own ([Outcome.Text.lastPart]). Servers
+     * don't report pauses in a common way, so this is how a command said after a pause is told
+     * from the same words at the end of a sentence.
      */
-    fun run(listener: Listener, partials: Boolean = false): Outcome {
+    fun run(listener: Listener, partials: Boolean = false, wantsLastPart: (String) -> Boolean = { false }): Outcome {
         val s = context.parley.settings.load()
         if (!s.isConfigured) return Outcome.Failed(Error.NOT_CONFIGURED, "No speech server set")
         if (!VoiceRecorder.hasPermission(context)) return Outcome.Failed(Error.NO_PERMISSION, "Microphone not allowed")
@@ -92,19 +100,59 @@ class Dictation(
         if (recorder.isCancelled) return Outcome.Cancelled
         if (!rec.worthSending) return Outcome.NoSpeech
         listener.onTranscribing()
+        return transcribe(s, rec, wantsLastPart)
+    }
+
+    /** The recording to send again, only with [keepFailed] and after a failed transcription. */
+    @Volatile private var kept: VoiceRecorder.Result? = null
+    val canRetry: Boolean get() = kept != null
+
+    /** Sends the same recording again. */
+    fun retry(wantsLastPart: (String) -> Boolean = { false }): Outcome {
+        val rec = kept ?: return Outcome.Cancelled
+        return transcribe(context.parley.settings.load(), rec, wantsLastPart)
+    }
+
+    private fun transcribe(s: AppSettings, rec: VoiceRecorder.Result, wantsLastPart: (String) -> Boolean): Outcome {
+        val prompt = CustomWords.prompt(s.customWords)
+        fun send(wav: ByteArray, words: String, timeoutMs: Int) = finalText {
+            SpeechClient(s.server).transcribe(wav, s.sttModel, language ?: s.sttLanguage, words, timeoutMs)
+        }
+        kept = null
         return try {
-            val text = finalText { SpeechClient(s.server).transcribe(rec.wav(), s.sttModel, language ?: s.sttLanguage, prompt) }
+            val text = send(rec.wav(), prompt, 120_000)
             if (recorder.isCancelled) Outcome.Cancelled
             else if (isJunk(text, prompt)) Outcome.NoSpeech
-            else Outcome.Text(text.trim(), rec.durationSec)
+            else {
+                val part = if (wantsLastPart(text)) lastPart(rec) else null
+                val partText = part?.let {
+                    // Best effort: without it the words are typed as said.
+                    try {
+                        send(it, "", LAST_PART_TIMEOUT_MS)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                Outcome.Text(text.trim(), rec.durationSec, partText?.trim())
+            }
         } catch (e: CancellationException) {
             Outcome.Cancelled
         } catch (e: Exception) {
             // Not only IOException: an odd address or reply must never take the app down.
             val error = errorFor(e)
             val message = if (error == Error.BAD_REPLY) context.getString(error.message) else e.message
+            if (keepFailed && !recorder.isCancelled) kept = rec
             Outcome.Failed(error, message ?: context.getString(error.message))
         }
+    }
+
+    /** The recording after the last clear pause as WAV, null when there was none. */
+    private fun lastPart(rec: VoiceRecorder.Result): ByteArray? {
+        val startMs = endpointer.lastPartStartMs(CLEAR_PAUSE_MS) ?: return null
+        val from = (startMs * rec.sampleRate / 1000).toInt() * 2
+        return if (from in 1 until rec.pcm.size) Wav.encode(rec.pcm.copyOfRange(from, rec.pcm.size), rec.sampleRate) else null
     }
 
     /** Runs [request] on its own thread, so [cancel] doesn't have to wait for the server. */
@@ -178,6 +226,10 @@ class Dictation(
     }
 
     companion object {
+        /** Quiet that sets a spoken command apart from the sentence before it. */
+        const val CLEAR_PAUSE_MS = 600
+        private const val LAST_PART_TIMEOUT_MS = 10_000
+
         fun errorFor(e: Exception): Error = when {
             e is ServerException && (e.code == 401 || e.code == 403) -> Error.KEY
             e is ServerException && e.code in 200..299 -> Error.BAD_REPLY

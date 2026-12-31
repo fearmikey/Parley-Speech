@@ -6,11 +6,13 @@ package com.fearmikey.parley.ime
  * Whisper writes commands as ordinary words, often with its own punctuation ("New line.",
  * "Hello, comma."), so matching works on words and ignores punctuation around them.
  *
+ * Words count as a command only when they are said on their own or after a clear pause. "Please do
+ * not delete that" and "the Victorian period" are typed as said.
  * - Line breaks ("new line", "new paragraph") and punctuation words ("period", "comma",
- *   "question mark", "exclamation point") work alone or at the end of an utterance.
+ *   "question mark", "exclamation point") can be chained: "comma, new line".
  * - "delete that" / "scratch that" / "undo" alone remove the text the previous utterance typed;
- *   "delete that" / "scratch that" at the end of an utterance drop that utterance.
- * - "send" / "send message" only work alone, so a sentence ending in "send" is never sent.
+ *   "delete that" / "scratch that" after a pause drop what was said before it.
+ * - "send" / "send message" only work alone, so nothing is sent together with a sentence.
  */
 object VoiceCommands {
 
@@ -57,34 +59,59 @@ object VoiceCommands {
     /** The words commands care about: lowercased letters/digits, apostrophes kept. */
     private fun words(s: String): List<String> = WORD.findAll(s).map { it.value.lowercase() }.toList()
 
-    fun parse(utterance: String): Result {
+    /**
+     * What to do with [utterance]; [lastPart] is what was said after the last clear pause in it,
+     * null when there was no such pause.
+     */
+    fun parse(utterance: String, lastPart: String? = null): Result {
         val all = words(utterance)
         if (all.isEmpty()) return Result(utterance.trim())
         WHOLE.firstOrNull { it.first == all }?.let { return Result("", "", it.second) }
-        if (DISCARD.any { endsWith(all, it) }) return Result("")
+        marksAndBreaks(utterance)?.let { return it }
 
-        var rest = utterance
-        var breaks = ""
-        while (true) {
-            val br = BREAKS.firstNotNullOfOrNull { (cmd, text) -> cutEnding(rest, cmd)?.let { it to text } }
-            if (br != null) {
-                breaks = br.second + breaks
-                // Whisper often puts a comma where the speaker paused before the command.
-                rest = br.first.trimEnd().trimEnd(',', ';', ':').trimEnd()
-                continue
-            }
-            val p = PUNCTUATION.firstNotNullOfOrNull { (cmd, mark) -> cutEnding(rest, cmd)?.let { it to mark } }
-            if (p != null) {
-                // Replace whatever Whisper put before the word ("How are you? Question mark.").
-                rest = p.first.trimEnd().trimEnd { it in SENTENCE_MARKS }.trimEnd() + p.second
-            }
-            break
-        }
-        return Result(rest.trim(), breaks)
+        val said = Result(utterance.trim())
+        val part = lastPart?.let { words(it) }.orEmpty()
+        if (part.isEmpty() || !endsWith(all, part)) return said
+        if (part in DISCARD) return Result("")
+        val command = marksAndBreaks(lastPart.orEmpty()) ?: return said
+        var before = utterance
+        var times = 0
+        while (true) { before = cutEnding(before, part) ?: break; times++ }
+        before = before.trimEnd()
+        // The mark replaces Whisper's own ("How are you? ... question mark"); before a line break
+        // Whisper's comma for the pause goes away.
+        before = if (command.text.isNotEmpty()) before.trimEnd { it in SENTENCE_MARKS || it == ' ' }
+            else before.trimEnd(',', ';', ':', ' ')
+        // Said twice, a line break counts twice; a doubled mark ("Period. Period.") is Whisper's echo.
+        return Result((before + command.text).trim(), command.breaks.repeat(if (command.text.isEmpty()) times else 1))
     }
 
-    /** The user named the mark that ends [utterance] ("... period"), so it isn't Whisper's own. */
-    fun endsWithMark(utterance: String): Boolean = PUNCTUATION.any { cutEnding(utterance, it.first) != null }
+    /** True when [utterance] ends with words that are a command if a pause came before them. */
+    fun mayEndWithCommand(utterance: String): Boolean {
+        val all = words(utterance)
+        return (DISCARD + BREAKS.map { it.first } + PUNCTUATION.map { it.first }).any { endsWith(all, it) }
+    }
+
+    /** The mark and line breaks in [text] when it holds nothing else, null otherwise. */
+    private fun marksAndBreaks(text: String): Result? {
+        var rest = text
+        var breaks = ""
+        var mark = ""
+        while (words(rest).isNotEmpty()) {
+            val br = BREAKS.firstNotNullOfOrNull { (cmd, t) -> cutEnding(rest, cmd)?.let { it to t } }
+            if (br != null && mark.isEmpty()) {
+                breaks = br.second + breaks
+                rest = br.first
+                continue
+            }
+            val p = PUNCTUATION.firstNotNullOfOrNull { (cmd, m) -> cutEnding(rest, cmd)?.let { it to m } }
+            // The same mark twice is Whisper's echo; two different ones aren't a command.
+            if (p == null || (mark.isNotEmpty() && mark != p.second)) return null
+            mark = p.second
+            rest = p.first
+        }
+        return if (mark.isEmpty() && breaks.isEmpty()) null else Result(mark, breaks)
+    }
 
     /**
      * When [text] ends with the words [cmd] (only punctuation and spaces after them, and a word

@@ -79,7 +79,40 @@ but no streaming.
    similar. People say those words too, so they are dropped only when the detector heard no speech.
    A recording stopped by hand that is plain silence isn't sent at all; one with a voice too soft for
    the detector is.
-6. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
+6. **Spoken commands after a pause** (`VoiceCommands`, `Endpointer.lastPartStartMs`). A command counts
+   when it is the whole utterance or follows at least 0.6 s of quiet. Speaches answers with one segment
+   whatever the pauses, word times need a format other servers don't offer, and Open WebUI returns
+   text only. So the pause is found in the recording, and only when the text ends in command words is
+   the part after it transcribed once more on its own; it must come back as exactly the command. If
+   that request fails or takes over 10 s, the words are typed as said. "send" needs its own utterance.
+7. **Few custom words per request** (`CustomWords.MAX_PROMPT_BYTES` = 80). Measured on Dec 31, 2026 with
+   Speaches and faster-distil-whisper-small.en: 8 phrases in 2 synthetic voices per row; "broken" =
+   repeated, lost or wrong words compared with the same recording without a prompt.
+
+   | words | count | characters | broken |
+   |---|---|---|---|
+   | short | 4 | 34 | 0 of 16 |
+   | short | 9 | 77 | 0 of 16 |
+   | short | 13 | 113 | 1 of 16 |
+   | short | 19 | 154 | 6 of 16 |
+   | short | 24 | 197 | 10 of 16 |
+   | short | 29 | 243 | 10 of 16 |
+   | short | 34 | 293 | 14 of 16 |
+   | short | 45 | 395 | 15 of 16 |
+   | short | 50 | 447 | 16 of 16 |
+   | names | 2 | 37 | 0 of 16 |
+   | names | 4 | 70 | 0 of 16 |
+   | names | 6 | 108 | 0 of 16 |
+   | names | 8 | 149 | 0 of 16 |
+   | names | 10 | 187 | 4 of 16 |
+   | names | 13 | 249 | 12 of 16 |
+   | names | 15 | 290 | 12 of 16 |
+   | names | 19 | 383 | 14 of 16 |
+   | names | 25 | 507 | 15 of 16 |
+
+   The newest words that fit are sent. Other models, above all full Whisper, may take more; that
+   wasn't measured.
+8. **Dependencies:** AndroidX Compose / Material 3 / coroutines only. Networking with
    HttpURLConnection, JSON with org.json, decoding with MediaCodec. GPL-3.0-or-later.
 
 ### TTS pipeline (phase 2)

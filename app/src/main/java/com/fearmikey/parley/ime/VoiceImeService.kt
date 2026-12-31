@@ -57,6 +57,8 @@ class VoiceImeService : InputMethodService() {
     private var notice: Int? = null
     /** Why the last attempt failed; shown instead of the state until the next one. */
     private var error: Int? = null
+    /** The failed dictation whose recording "Try again" sends; lives only while the user is in this field. */
+    private var failed: Dictation? = null
     /** When the user tapped the mic while the server was working; a second tap cancels. */
     private var cancelAskedAt: Long? = null
     /** Listening started in a password field: nothing of it may show on the keyboard. */
@@ -80,6 +82,7 @@ class VoiceImeService : InputMethodService() {
     private lateinit var status: TextView
     private lateinit var mic: ImageButton
     private lateinit var halo: View
+    private lateinit var retry: TextView
 
     // The delete key repeats via a touch listener that still calls performClick() on release.
     @SuppressLint("ClickableViewAccessibility")
@@ -120,6 +123,19 @@ class VoiceImeService : InputMethodService() {
             setOnClickListener { onMicTapped() }
         }
         micBox.addView(mic, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
+        retry = TextView(ctx).apply {
+            setText(R.string.ime_try_again)
+            setTextColor(text)
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setAutoSizeTextTypeUniformWithConfiguration(8, 16, 1, TypedValue.COMPLEX_UNIT_SP)
+            setPadding(dp(6), 0, dp(6), 0)
+            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(surface) }
+            setOnClickListener { tryAgain() }
+        }
+        micBox.addView(retry, FrameLayout.LayoutParams(dp(88), dp(52), Gravity.END or Gravity.CENTER_VERTICAL))
         root.addView(micBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)))
 
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
@@ -197,6 +213,8 @@ class VoiceImeService : InputMethodService() {
             else if (phase == Phase.LISTENING && isPassword(info) && !secret) stopAll()
             return
         }
+        // Leaving a field drops the failed recording, so this is the same field after a rotation.
+        if (failed != null) { render(); return }
         continuous = true
         commits.clear()
         notice = null
@@ -246,6 +264,12 @@ class VoiceImeService : InputMethodService() {
         val then = phraseField
         if (then == null || SameField.isSame(then, fieldState())) {
             deliverHeld()
+            return
+        }
+        if (failed != null && phase == Phase.IDLE) {
+            // The user moved on after an error: the recording belongs to the other field.
+            error = null
+            stopAll()
             return
         }
         lostPhrase.lost(SystemClock.elapsedRealtime())
@@ -302,10 +326,10 @@ class VoiceImeService : InputMethodService() {
             fail(R.string.mic_permission_needed)
             return
         }
-        val d = Dictation(this, silenceMs = 1_200, maxDurationMs = 120_000)
-        dictation = d
         clearPhrase()
         secret = isPassword(currentInputEditorInfo)
+        val d = Dictation(this, silenceMs = 1_200, maxDurationMs = 120_000, keepFailed = !secret)
+        dictation = d
         setPhase(Phase.LISTENING)
         val showText = !secret
         thread(name = "parley-ime") {
@@ -318,7 +342,25 @@ class VoiceImeService : InputMethodService() {
                 override fun onPartial(text: String, clipped: Boolean) = main.post {
                     if (dictation === d) showPartial(PartialSchedule.preview(text, 90, clipped))
                 }.let {}
-            }, partials = showText)
+            }, partials = showText, wantsLastPart = ::mayEndWithCommand)
+            main.post { onOutcome(d, outcome) }
+        }
+    }
+
+    private fun mayEndWithCommand(text: String) =
+        parley.settings.load().voiceCommands && VoiceCommands.mayEndWithCommand(text)
+
+    /** Sends the recording of the failed dictation again. */
+    private fun tryAgain() {
+        val d = failed ?: return
+        if (phase != Phase.IDLE || checkingField) return
+        failed = null
+        error = null
+        dictation = d
+        spoke = true
+        setPhase(Phase.TRANSCRIBING)
+        thread(name = "parley-ime-retry") {
+            val outcome = d.retry(::mayEndWithCommand)
             main.post { onOutcome(d, outcome) }
         }
     }
@@ -340,6 +382,7 @@ class VoiceImeService : InputMethodService() {
             return
         }
         val spoken = spoke
+        val spokenIn = phraseField
         dictation = null
         notice = null
         clearPhrase()
@@ -354,11 +397,11 @@ class VoiceImeService : InputMethodService() {
                 }
                 lostPhrase.clear()
                 val commands = parley.settings.load().voiceCommands
-                val r = if (commands) VoiceCommands.parse(outcome.text) else VoiceCommands.Result(outcome.text)
+                val r = if (commands) VoiceCommands.parse(outcome.text, outcome.lastPart) else VoiceCommands.Result(outcome.text)
                 when (r.action) {
                     VoiceCommands.Action.DELETE_PREVIOUS -> if (!deletePrevious(ic)) notice = R.string.ime_nothing_to_delete
                     VoiceCommands.Action.SEND -> { commits.clear(); send() }
-                    VoiceCommands.Action.NONE -> type(ic, r, commands && VoiceCommands.endsWithMark(outcome.text))
+                    VoiceCommands.Action.NONE -> type(ic, r, spokenMark = r != VoiceCommands.Result(outcome.text.trim()))
                 }
                 if (continuous && !secret) startListening() else render()
             }
@@ -368,7 +411,10 @@ class VoiceImeService : InputMethodService() {
                 render()
             }
             Dictation.Outcome.Cancelled -> {}
-            is Dictation.Outcome.Failed -> fail(outcome.error.message)
+            is Dictation.Outcome.Failed -> {
+                if (d.canRetry) { failed = d; phraseField = spokenIn }
+                fail(outcome.error.message)
+            }
         }
     }
 
@@ -407,6 +453,7 @@ class VoiceImeService : InputMethodService() {
         partial = ""
         spoke = false
         phraseField = null
+        failed = null
         rotated = false
         checkingField = false
         held = null
@@ -464,6 +511,7 @@ class VoiceImeService : InputMethodService() {
             },
         )
         if (!listening) setLevel(0f)
+        retry.visibility = if (phase == Phase.IDLE && failed != null) View.VISIBLE else View.GONE
 
         // Keep the live text on screen until the final text is typed.
         val live = phase != Phase.IDLE && partial.isNotEmpty() && cancelAskedAt == null

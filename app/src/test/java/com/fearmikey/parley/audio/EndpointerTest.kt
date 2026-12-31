@@ -2,6 +2,7 @@ package com.fearmikey.parley.audio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sin
@@ -102,6 +103,40 @@ class EndpointerTest {
         e.feedMs(400) { noise(20) }
         assertEquals(Endpointer.State.DONE_NO_SPEECH, e.finish())
         assertTrue(e.maybeSpeech)
+    }
+
+    @Test fun findsThePartAfterAClearPause() {
+        val e = Endpointer(silenceMs = 1200)
+        e.feedMs(400) { noise(30) }
+        e.feedMs(900) { tone(4000) }
+        e.feedMs(300) { noise(30) } // between words
+        e.feedMs(500) { tone(4000) }
+        e.feedMs(800) { noise(30) } // clear pause, ends at 2900 ms
+        e.feedMs(600) { tone(4000) }
+        e.feedMs(1300) { noise(30) }
+        assertEquals(2700.0, e.lastPartStartMs(600)!!, 30.0)
+        assertNull(e.lastPartStartMs(1000))
+    }
+
+    @Test fun aClickDoesNotEndAPause() {
+        val e = Endpointer(silenceMs = 1200)
+        e.feedMs(400) { noise(30) }
+        e.feedMs(900) { tone(4000) }
+        e.feedMs(400) { noise(30) }
+        e.feedMs(20) { tone(4000) }
+        e.feedMs(400) { noise(30) }
+        e.feedMs(600) { tone(4000) }
+        e.feedMs(1300) { noise(30) }
+        assertEquals(1920.0, e.lastPartStartMs(600)!!, 30.0)
+    }
+
+    @Test fun oneBreathHasNoLastPart() {
+        val e = Endpointer(silenceMs = 1200)
+        assertNull(e.lastPartStartMs(600))
+        e.feedMs(1000) { noise(30) } // waiting before the first word isn't a pause in the phrase
+        e.feedMs(900) { tone(4000) }
+        e.feedMs(1300) { noise(30) }
+        assertNull(e.lastPartStartMs(600))
     }
 
     @Test fun manualFinish() {
