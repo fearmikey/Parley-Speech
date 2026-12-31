@@ -198,9 +198,11 @@ class VoiceImeService : InputMethodService() {
         cursor = if (x.isNaN()) null else CursorSpot(points[0], points[1], points[3])
         field?.let { info.matrix.mapRect(it) }
         box = field?.let { FieldBox(it.left, it.top, it.right, it.bottom) }
+        val first = !placeKnown
         placeKnown = true
         if (checkingField) finishFieldCheck()
-        else if (!rotated) phraseField?.let { if (it.box == null && it.cursor == null) phraseField = it.copy(box = box, cursor = cursor) }
+        // The phrase began before the field's first report. Later ones may already be another field's.
+        else if (first && !rotated) phraseField = phraseField?.copy(box = box, cursor = cursor)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -354,7 +356,6 @@ class VoiceImeService : InputMethodService() {
         error = null
         dictation = d
         spoke = true
-        phraseField = fieldState()
         setPhase(Phase.TRANSCRIBING)
         thread(name = "parley-ime-retry") {
             val outcome = d.retry(::mayEndWithCommand)
