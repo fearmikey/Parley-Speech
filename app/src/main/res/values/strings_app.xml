@@ -154,14 +154,14 @@
         <item quantity="one">%d word</item>
         <item quantity="other">%d words</item>
     </plurals>
-    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends them to the transcription model with every recording.</string>
+    <string name="custom_words_intro">Names, places and terms you want spelled your way, like people you text or product names. Parley sends the newest ones to the transcription model with every recording.</string>
     <string name="custom_words_field">Add words</string>
     <string name="custom_words_field_hint">Separate several with commas</string>
     <string name="add">Add</string>
     <string name="remove_word">Remove %1$s</string>
     <string name="custom_words_none">No custom words yet.</string>
     <string name="custom_words_open_webui">Open WebUI doesn\'t pass custom words on to its speech server, so they have no effect in Open WebUI mode.</string>
-    <string name="custom_words_model_note">Full Whisper models follow them best; distilled models (distil-whisper) mostly ignore them.</string>
+    <string name="custom_words_model_note">Only the newest words are sent, about 80 characters in all (often 4 to 8 words), because longer lists can make the server repeat or lose words. To send an older word again, remove it and add it back. Small, fast models (distil-whisper) mostly ignore these words; full Whisper models follow them best.</string>
     <string name="about">Parley Speech sends your text and voice only to the server you set. Nothing goes to Google or any other cloud unless you point it there.</string>
 
     <!-- Setup guide -->
