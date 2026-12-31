@@ -102,6 +102,8 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
+        // Above the button: Android's question comes right after the tap.
+        if (SystemStatus.needsLanPermission && !SystemStatus.hasLan(ctx)) Hint(stringResource(R.string.lan_prompt_hint))
         Button(onClick = connect, enabled = !ui.connecting && s.server.baseUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             if (ui.connecting) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
@@ -111,7 +113,6 @@ fun ServerForm(ui: SetupUi, vm: SetupViewModel, showBackups: Boolean = false) {
                 Text(stringResource(R.string.connect))
             }
         }
-        if (SystemStatus.needsLanPermission && !SystemStatus.hasLan(ctx)) Hint(stringResource(R.string.lan_prompt_hint))
         val msg = ui.connectMessage
         val reveal = rememberReveal(msg)
         if (msg != null) {
