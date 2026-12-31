@@ -109,7 +109,7 @@ class ParleyTtsService : TextToSpeechService() {
             return
         }
         if (!s.isConfigured) {
-            callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
+            callback.fail(TextToSpeech.ERROR_NOT_INSTALLED_YET)
             return
         }
         val caller = callerPackage(request.callerUid)
@@ -117,7 +117,7 @@ class ParleyTtsService : TextToSpeechService() {
         val voice = VoiceLocales.choose(
             voices(), appVoice?.voice.orEmpty(), request.voiceName, s.ttsVoice,
             request.language.orEmpty(), request.country.orEmpty(),
-        ) ?: run { callback.error(TextToSpeech.ERROR_SYNTHESIS); return }
+        ) ?: run { callback.fail(TextToSpeech.ERROR_SYNTHESIS); return }
         val userSpeed = appVoice?.speed?.takeIf { it > 0f } ?: s.speed
         val params = VoiceParams.of(voice, s, VoiceLocales.speed(userSpeed, request.speechRate))
 
@@ -158,7 +158,7 @@ class ParleyTtsService : TextToSpeechService() {
                 if (!stopped) out.done()
                 return
             }
-            if (!stopped) callback.error(
+            if (!stopped) callback.fail(
                 when (e) {
                     is SocketTimeoutException -> TextToSpeech.ERROR_NETWORK_TIMEOUT
                     is ServerException -> TextToSpeech.ERROR_SERVICE
@@ -203,6 +203,7 @@ class ParleyTtsService : TextToSpeechService() {
                         var ahead: Future<Clip>? = null
                         var asked = false
                         val kept = out.stream(audio) { asked = true; ahead = fetchAhead(s, pieces, index + 1, p) }
+                        if (kept != null) ServerSynth.requireAudio(piece, kept)
                         if (!asked) ahead = fetchAhead(s, pieces, index + 1, p)
                         if (kept == null) return ahead
                         if (useCache && !stopped && kept.size < MAX_CACHE_PCM) cache.put(key, TtsCache.Entry(audio.sampleRate, kept))
@@ -212,6 +213,7 @@ class ParleyTtsService : TextToSpeechService() {
                         val ahead = fetchAhead(s, pieces, index + 1, p)
                         val decoded = AudioDecoder.decode(audio.bytes, cacheDir)
                         if (stopped) return ahead
+                        ServerSynth.requireAudio(piece, decoded.pcm)
                         if (useCache) cache.put(key, TtsCache.Entry(decoded.sampleRate, decoded.pcm))
                         out.play(Clip(decoded.sampleRate, decoded.pcm))
                         return ahead
@@ -312,7 +314,6 @@ class ParleyTtsService : TextToSpeechService() {
 
         /** Streams server PCM as it arrives; returns it for caching (empty once too big), or null if stopped. */
         fun stream(audio: SpeechAudio.Pcm, onFirstAudio: () -> Unit): ByteArray? {
-            if (!start(audio.sampleRate)) return null
             val max = cb.maxBufferSize
             val buf = ByteArray(max)
             val kept = ByteArrayOutputStream()
@@ -325,6 +326,8 @@ class ParleyTtsService : TextToSpeechService() {
                 var len = off + n
                 if (len % 2 == 1) { carry = buf[len - 1].toInt() and 0xff; len-- }
                 if (len == 0) continue
+                // Not before the first audio: a reply without any is an error, not a silent success.
+                if (!start(audio.sampleRate)) return null
                 if (kept.size() == 0) onFirstAudio()
                 if (rate == audio.sampleRate) {
                     if (!write(buf, 0, len)) return null

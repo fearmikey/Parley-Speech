@@ -1,6 +1,5 @@
 package com.fearmikey.parley.ui
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,28 +50,16 @@ fun ServerScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit) {
 /** Which address answered last and when, with "Check now". */
 @Composable
 private fun RouteStatus(ui: SetupUi, vm: SetupViewModel) {
-    val r = ui.route
-    val urls = ui.settings.server.urls
     val tick = rememberResumeTick()
-    val now = remember(tick, r) { System.currentTimeMillis() }
-    val text = when {
-        r.failedAt > r.okAt -> stringResource(R.string.server_none_answered, ago(r.failedAt, now))
-        r.url != null && r.url in urls && r.okAt > 0 -> stringResource(R.string.server_using_since, addressOf(r.url), ago(r.okAt, now))
-        else -> stringResource(R.string.server_using, addressOf(usingUrl(ui)))
-    }
+    val now = remember(tick, ui.route) { System.currentTimeMillis() }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Hint(text, Modifier.weight(1f), color = if (r.failedAt > r.okAt) MaterialTheme.colorScheme.error
+        Hint(routeText(ui, now), Modifier.weight(1f), color = if (ui.serverBroken) MaterialTheme.colorScheme.error
             else MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = vm::checkNow, enabled = !ui.checking) {
             Text(stringResource(if (ui.checking) R.string.checking else R.string.check_now))
         }
     }
 }
-
-@Composable
-private fun ago(at: Long, now: Long): String =
-    if (now - at < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.time_just_now)
-    else DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()
 
 /** The address requests go to first: the last one that answered, else the main address. */
 fun usingUrl(ui: SetupUi): String {

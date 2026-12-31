@@ -41,4 +41,14 @@ class TtsCacheTest {
         assertEquals(false, TtsCache.cacheable("x".repeat(301)))
         assertEquals(false, TtsCache.cacheable("  "))
     }
+
+    @Test fun containsFollowsPutAndClear() {
+        val c = TtsCache(java.io.File(System.getProperty("java.io.tmpdir"), "parley-contains-${System.nanoTime()}"), 100_000)
+        val k = c.key("m", "v", 1f, "Turn left")
+        assertEquals(false, c.contains(k))
+        c.put(k, TtsCache.Entry(16000, ByteArray(10)))
+        assertEquals(true, c.contains(k))
+        c.clear()
+        assertEquals(false, c.contains(k))
+    }
 }

@@ -35,7 +35,6 @@
         <item quantity="one">%d transcription model</item>
         <item quantity="other">%d transcription models</item>
     </plurals>
-    <string name="connect_failed">Couldn\'t connect: %1$s</string>
     <string name="voices_guessed">Open WebUI didn\'t share its voice list, so these are Kokoro\'s voices. Your server accepted one, so they should all work.</string>
     <string name="backup_address">Backup address %1$d</string>
     <string name="add_backup_address">Add backup address</string>
@@ -55,6 +54,49 @@
     <string name="read_aloud_failed">Couldn\'t read this aloud. Check the speech server in Parley Speech.</string>
     <string name="read_aloud_not_set_up">Set up a speech server in Parley Speech first.</string>
     <string name="read_aloud_empty">No text to read.</string>
+
+    <!-- Speech area: server status, connection problems, speech errors, navigation phrases -->
+    <string name="connected_no_voices">The server answered, but it has no voices. Install a voice model on it, or check the server type. Your voice choice is kept.</string>
+    <string name="connected_no_voice_list">Connected. This server doesn\'t list its voices.</string>
+    <string name="show_details">Show details</string>
+    <string name="hide_details">Hide details</string>
+    <string name="server_tap_connect">Not checked yet. Tap Connect to try these settings.</string>
+    <string name="server_not_checked">%1$s · not checked yet</string>
+    <string name="server_key_refused">%1$s answered %2$s, but refused the API key</string>
+    <string name="server_not_speech">%1$s answered %2$s, but not like a speech server. Check the address and the server type.</string>
+    <string name="server_answered_error">%1$s answered %2$s, but with an error. Check the server.</string>
+    <string name="home_server_no_answer">not answering</string>
+    <string name="home_server_key_refused">refused the API key</string>
+    <string name="home_server_not_speech">not a speech server</string>
+    <string name="home_server_error">reports an error</string>
+    <string name="home_server_not_checked">not checked yet</string>
+    <string name="problem_bad_address">That address doesn\'t work. It should look like http://192.168.1.20:8000 or https://speech.example.com.</string>
+    <string name="problem_unknown_host">Can\'t find %1$s. Check the address for typos and your internet connection.</string>
+    <string name="problem_no_answer">Nothing answered at %1$s. Check the address and port, and that the server is running.</string>
+    <string name="problem_none_answered">None of your server addresses answered. Check that the server is running and that your phone is online.</string>
+    <string name="problem_timeout">%1$s took too long to answer. Check that the server is running and that your phone is on the right network.</string>
+    <string name="problem_dropped">%1$s ended the connection without an answer. Check the address and port.</string>
+    <string name="problem_not_https">This server doesn\'t use https. Start the address with http:// instead.</string>
+    <string name="problem_needs_https">This server needs https. Start the address with https:// instead.</string>
+    <string name="problem_certificate">Your phone doesn\'t trust this server\'s certificate. Use a valid one, or install yours in Android\'s security settings.</string>
+    <string name="problem_key_refused">The server refused the API key. Check it for typos.</string>
+    <string name="problem_key_missing">This server needs an API key.</string>
+    <string name="problem_wrong_type">A server answered, but it doesn\'t have what Parley asked for. Check the server type and the address.</string>
+    <string name="problem_not_speech">Something answered, but not like a speech server. Check the address, the port and the server type.</string>
+    <string name="problem_redirect">The server sends requests on to %1$s. If that\'s your server, use that address instead.</string>
+    <string name="problem_proxy">The proxy answered, but the speech server behind it didn\'t. Check that it\'s running.</string>
+    <string name="problem_server_error">The server answered with an error (%1$d). Its log should say why.</string>
+    <string name="problem_other">Couldn\'t connect to the server.</string>
+    <string name="tts_test_too_long">That\'s too long to try here: %1$s characters. The limit is %2$s.</string>
+    <plurals name="nav_phrases_ready">
+        <item quantity="one">%1$d phrase ready for %2$s at %3$s (%4$s saved on this phone)</item>
+        <item quantity="other">%1$d phrases ready for %2$s at %3$s (%4$s saved on this phone)</item>
+    </plurals>
+    <plurals name="nav_phrases_partial">
+        <item quantity="one">%1$d of %2$d phrases is ready. The others were cleared during the download. Download again to save them.</item>
+        <item quantity="other">%1$d of %2$d phrases are ready. The others were cleared during the download. Download again to save them.</item>
+    </plurals>
+    <string name="nav_phrases_changed">The saved phrases are for %1$s at %2$s. You changed the voice, speed or pronunciation, so download them again.</string>
 
     <string name="section_tts">Text-to-speech</string>
     <string name="voice">Voice</string>
@@ -118,12 +160,8 @@
     </plurals>
     <string name="nav_phrases_download">Download navigation phrases</string>
     <string name="nav_phrases_progress">%1$d of %2$d</string>
-    <plurals name="nav_phrases_done">
-        <item quantity="one">%1$d phrase ready (%2$s saved on this phone)</item>
-        <item quantity="other">%1$d phrases ready (%2$s saved on this phone)</item>
-    </plurals>
     <string name="nav_phrases_cancelled">Cancelled after %1$d of %2$d</string>
-    <string name="nav_phrases_failed">Stopped after %1$d of %2$d: %3$s</string>
+    <string name="nav_phrases_failed">Stopped after %1$d of %2$d. %3$s</string>
     <string name="nav_phrases_needs_cache">Turn on \u201cRemember spoken phrases\u201d to save them.</string>
 
     <string name="section_stt">Voice typing</string>

@@ -27,9 +27,18 @@ object ReadAloudText {
         return out
     }
 
+    /**
+     * True when [text] has something to read: a letter, a digit, or a sign like "$" or "+". Emoji and
+     * punctuation alone come back from the server as silence.
+     */
+    fun hasWords(text: String): Boolean = text.codePoints().anyMatch {
+        Character.isLetterOrDigit(it) || Character.getType(it) == Character.CURRENCY_SYMBOL.toInt() ||
+            Character.getType(it) == Character.MATH_SYMBOL.toInt()
+    }
+
     /** A short one-paragraph preview of the selection for the mini player. */
     fun preview(text: String, maxChars: Int = 160): String {
         val t = text.trim().replace(Regex("\\s+"), " ")
-        return if (t.length <= maxChars) t else t.take(maxChars - 1).trimEnd() + "…"
+        return if (t.length <= maxChars) t else t.take(SentenceSplitter.wholeCharacters(t, maxChars - 1)).trimEnd() + "…"
     }
 }

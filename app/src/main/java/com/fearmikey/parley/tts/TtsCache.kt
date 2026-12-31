@@ -35,6 +35,8 @@ class TtsCache(private val dir: File, private val maxBytes: Long) {
         }.getOrNull()
     }
 
+    fun contains(key: String): Boolean = File(dir, "$key.pcm").isFile
+
     @Synchronized
     fun put(key: String, entry: Entry) {
         if (entry.pcm.isEmpty()) return

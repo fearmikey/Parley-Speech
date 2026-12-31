@@ -116,8 +116,8 @@ fun HomeScreen(
                         ServerMode.OPENAI -> R.string.mode_openai
                     })
                     // With backup addresses, show which one is in use.
-                    if (s.server.urls.size > 1) "$mode  ·  ${stringResource(R.string.server_using, addressOf(usingUrl(ui)))}"
-                    else "$mode  ·  ${hostOf(s.server.baseUrl)}"
+                    if (s.server.urls.size > 1) "$mode  ·  ${stringResource(R.string.server_using, addressOf(usingUrl(ui)))}${serverTrouble(ui)}"
+                    else "$mode  ·  ${hostOf(s.server.baseUrl)}${serverTrouble(ui)}"
                 } else stringResource(R.string.server_not_set),
                 onClick = onOpenServer,
             )

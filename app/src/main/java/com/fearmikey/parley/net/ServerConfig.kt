@@ -80,6 +80,12 @@ object Endpoints {
     fun audioModels(cfg: ServerConfig) = "${api(cfg)}/audio/models"
     fun voices(cfg: ServerConfig) = "${api(cfg)}/audio/voices"
 
+    /**
+     * A cheap list every server of this type has, for "Check now". Open WebUI answers `/models` with
+     * its web page, so its voice list is used, like Connect does.
+     */
+    fun list(cfg: ServerConfig) = if (cfg.mode == ServerMode.OPEN_WEBUI) voices(cfg) else models(cfg)
+
     /** All models (OpenAI format). Speaches filters by `?task=`. */
     fun models(cfg: ServerConfig, task: String? = null): String {
         val base = "${api(cfg)}/models"
