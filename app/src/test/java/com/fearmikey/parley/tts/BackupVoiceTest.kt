@@ -60,6 +60,12 @@ class BackupVoiceTest {
         assertThrows(CancellationException::class.java) { p.await(null) }
     }
 
+    @Test fun promptsGetFiveSecondsAndLongSentencesMore() {
+        assertEquals(5_000L, SlowLimit.ms(20))
+        assertEquals(5_000L, SlowLimit.ms(100))
+        assertEquals(13_000L, SlowLimit.ms(SentenceSplitter.MAX_PIECE))
+    }
+
     @Test fun reasons() {
         assertEquals(BackupReason.KEY_REFUSED, BackupReason.of(ServerException(401, "")))
         assertEquals(BackupReason.KEY_REFUSED, BackupReason.of(ServerException(403, "")))
@@ -73,19 +79,24 @@ class BackupVoiceTest {
         assertFalse(Failures.isUnreachable(ServerException(401, "")))
     }
 
-    @Test fun noticeDoesNotRepeatForEveryPrompt() {
+    @Test fun theReasonIsNotSaidForEveryPrompt() {
         val day = 86_400_000L
         BackupNotice.settingsChanged()
-        assertTrue(BackupNotice.report(BackupReason.KEY_REFUSED, day))
-        assertFalse(BackupNotice.report(BackupReason.KEY_REFUSED, day + 60_000))
-        assertTrue(BackupNotice.report(BackupReason.SLOW, day + 61_000))
-        assertTrue(BackupNotice.report(BackupReason.SLOW, day + 61_000 + BackupNotice.REPEAT_MS))
+        assertTrue(BackupNotice.due(BackupReason.KEY_REFUSED, day))
+        assertTrue(BackupNotice.due(BackupReason.KEY_REFUSED, day)) // cut off before it was said
+        BackupNotice.said(BackupReason.KEY_REFUSED, day)
+        assertFalse(BackupNotice.due(BackupReason.KEY_REFUSED, day + 60_000))
+        assertTrue(BackupNotice.due(BackupReason.SLOW, day + 60_000))
+        assertTrue(BackupNotice.due(BackupReason.KEY_REFUSED, day + BackupNotice.REPEAT_MS))
+        BackupNotice.settingsChanged()
+        assertTrue(BackupNotice.due(BackupReason.KEY_REFUSED, day + 60_000))
+    }
+
+    @Test fun theCardGoesWhenTheServerSpeaksAgain() {
+        BackupNotice.show(BackupReason.SLOW)
         assertEquals(BackupReason.SLOW, BackupNotice.current.value)
         BackupNotice.solved()
         assertNull(BackupNotice.current.value)
-        BackupNotice.settingsChanged()
-        assertTrue(BackupNotice.report(BackupReason.SLOW, day + 62_000 + BackupNotice.REPEAT_MS))
-        BackupNotice.settingsChanged()
     }
 
     /** Answers with [headers] at once, then sends [parts] with a pause before each. */

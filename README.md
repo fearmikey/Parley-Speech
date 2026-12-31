@@ -65,7 +65,8 @@ with Kokoro voices and faster-whisper), not to Google.
   when the server is out of reach. Can be turned off or cleared, and common navigation prompts can be
   downloaded ahead of time.
 - **Backup voice**: optionally, another text-to-speech engine on the phone speaks when your server
-  can't be reached, so navigation never goes silent.
+  can't be reached, refuses the API key, fails or takes too long, so navigation doesn't go silent.
+  Parley tells you why.
 - **Pronunciation fixes**: map abbreviations (St, Dr, Ave, I-35, US-75, N/S/E/W, mi/ft) are read in
   full, and you can add your own words.
 - **Long texts start fast**: text is spoken sentence by sentence, with the next sentence fetched while

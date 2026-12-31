@@ -1,8 +1,6 @@
 package com.fearmikey.parley.tts
 
 import android.media.AudioFormat
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.speech.tts.SynthesisCallback
@@ -11,7 +9,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.TextToSpeechService
 import android.speech.tts.Voice
 import android.util.Log
-import android.widget.Toast
 import com.fearmikey.parley.R
 import com.fearmikey.parley.audio.AudioDecoder
 import com.fearmikey.parley.audio.Wav
@@ -276,13 +273,13 @@ class ParleyTtsService : TextToSpeechService() {
         val locale = if (lang.isEmpty()) null else Locale(lang, request.country.orEmpty())
         val rate = VoiceLocales.speed(userSpeed, request.speechRate)
         Log.i(TAG, "server failed; speaking ${pieces.size} piece(s) with backup engine $pkg")
-        var told = reason == null
         for (piece in pieces) {
             if (stopped) return true
             val clip = engine.synthesize(piece, locale, rate, cacheDir) ?: return stopped
-            if (!told) { told = true; tellUser(reason!!) }
+            if (reason != null) BackupNotice.show(reason)
             if (!out.play(clip)) return true
         }
+        if (reason != null) sayReason(engine, reason, rate, out)
         return true
     }
 
@@ -290,13 +287,15 @@ class ParleyTtsService : TextToSpeechService() {
     private fun slowLimit(s: AppSettings, piece: String): Long? = if (backupPackage(s) == null) null else SlowLimit.ms(piece.length)
 
     /**
-     * Says why another voice is speaking: on Parley's home screen, and as a toast, which needs no
-     * permission (Android may drop it while neither Parley nor the speaking app is in front).
+     * The backup voice adds why it is speaking, after the text so that a prompt isn't delayed, and at
+     * most once an hour per reason. Other apps are in front then: a notification would need a
+     * permission, and without it Android also drops toasts from the background.
      */
-    private fun tellUser(reason: BackupReason) {
-        if (!BackupNotice.report(reason, SystemClock.elapsedRealtime())) return
-        val text = getString(reason.text)
-        Handler(Looper.getMainLooper()).post { Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show() }
+    private fun sayReason(engine: BackupEngine, reason: BackupReason, rate: Float, out: Output) {
+        val now = SystemClock.elapsedRealtime()
+        if (stopped || !BackupNotice.due(reason, now)) return
+        val clip = engine.synthesize(getString(reason.text), Locale.US, rate, cacheDir) ?: return
+        if (out.play(clip)) BackupNotice.said(reason, now) // not when it was cut off
     }
 
     /** Records the calling app in "recent apps" and returns its package (null for Parley itself). */

@@ -30,25 +30,27 @@ enum class BackupReason(val text: Int) {
 /**
  * Tells the user that the backup voice is covering for a server problem, so a bad key doesn't stay
  * hidden (pure, JVM-tested). The home screen shows [current] until the server speaks again or the
- * user closes it; [report] says whether to show a toast as well: at once for a new reason, then at
- * most every [REPEAT_MS], since maps speak several times a minute. In memory only.
+ * user closes it, and the voice says the reason when it's [due]. In memory only.
  */
 object BackupNotice {
-    const val REPEAT_MS = 10 * 60 * 1000L
+    const val REPEAT_MS = 60 * 60 * 1000L
 
     private val _current = MutableStateFlow<BackupReason?>(null)
     val current: StateFlow<BackupReason?> = _current.asStateFlow()
 
-    private var toasted: BackupReason? = null
-    private var toastedAt = 0L
+    private var lastSaid: BackupReason? = null
+    private var lastSaidAt = 0L
+
+    fun show(reason: BackupReason) { _current.value = reason }
+
+    /** At once for a new reason, then at most every [REPEAT_MS]: maps speak several times a minute. */
+    @Synchronized
+    fun due(reason: BackupReason, now: Long): Boolean = reason != lastSaid || now - lastSaidAt !in 0 until REPEAT_MS
 
     @Synchronized
-    fun report(reason: BackupReason, now: Long): Boolean {
-        _current.value = reason
-        if (reason == toasted && now - toastedAt in 0 until REPEAT_MS) return false
-        toasted = reason
-        toastedAt = now
-        return true
+    fun said(reason: BackupReason, now: Long) {
+        lastSaid = reason
+        lastSaidAt = now
     }
 
     /** The server spoke again. */
@@ -58,9 +60,9 @@ object BackupNotice {
     @Synchronized
     fun settingsChanged() {
         _current.value = null
-        toasted = null
+        lastSaid = null
     }
 
-    /** The user closed the notice; the same reason stays quiet until it's due again. */
+    /** The user closed the card; it's back when the backup voice has to speak again. */
     fun dismiss() { _current.value = null }
 }
