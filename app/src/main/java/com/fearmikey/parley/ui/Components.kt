@@ -26,6 +26,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -48,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.fearmikey.parley.R
 
@@ -71,12 +73,13 @@ fun Section(title: String?, modifier: Modifier = Modifier, content: @Composable 
 fun Hint(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = modifier)
 
-/** Top bar title that shrinks to fit one line, so large font settings don't push it under the clock. */
+/** Top bar title. Large text shrinks to at most two lines, or it would run up under the clock. */
 @Composable
-fun BarTitle(text: String, weight: FontWeight? = null) = Text(
-    text, fontWeight = weight, maxLines = 1, softWrap = false,
-    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize, stepSize = 0.5.sp),
-)
+fun BarTitle(text: String, weight: FontWeight? = null) {
+    if (!isStacked()) Text(text, fontWeight = weight)
+    else Text(text, fontWeight = weight, maxLines = 2, lineHeight = 1.2.em,
+        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize, stepSize = 0.5.sp))
+}
 
 /** Large font or display size: statuses and buttons go above or below a title instead of next to it. */
 @Composable
@@ -171,6 +174,8 @@ fun Picker(label: String, selected: String, options: List<Pair<String, String>>,
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = shown, onValueChange = {}, readOnly = true,
+            // One size smaller when it's tight, so long words stay in one piece.
+            textStyle = if (isTight()) MaterialTheme.typography.bodyMedium else LocalTextStyle.current,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
