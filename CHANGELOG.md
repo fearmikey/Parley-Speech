@@ -13,7 +13,35 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says
-  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word.
+  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word. It now
+  also says so when you leave while still talking, or when you lock the phone.
+- A cut-off reply from the speech server no longer crashes the app, the keyboard and the voice box, and
+  a web page (a login or proxy page) is no longer typed as if you had said it. Both now say that the
+  address didn't answer like a speech server.
+- Dictation errors name the cause: a refused API key and a microphone that can't be used have their
+  own messages.
+- Web pages and other apps that keep several fields in one view: a phrase no longer lands in another
+  field you tapped while it was being transcribed.
+- Voice input box: turning the phone keeps the recording, its text and its status.
+- Short phrases: "thank you", "bye" and "you" are typed when you say them, and never for silence.
+  Words spoken the moment you tap the mic are no longer lost. Stopping in silence types nothing.
+- Voice keyboard: dictating into the middle of a sentence adds the missing space and leaves out the
+  extra period, and no space goes after an opening bracket or quote.
+- Voice keyboard: saying "period" or "question mark" by itself replaces the mark that is already there.
+- Voice keyboard: Delete removes a whole emoji, and works from a screen reader.
+- Voice keyboard: it says when "delete that" has nothing to delete and when it heard nothing. While the
+  server is working, tap the mic twice to cancel.
+- Voice keyboard: password fields don't start listening by themselves, and what you say there isn't
+  shown on the keyboard.
+- Voice keyboard: the status is right after turning the phone, screen readers announce it, the mic
+  button says what it does, and the key labels fit at large font sizes.
+- Voice commands no longer eat ordinary words: "please do not delete that", "the Victorian period" and
+  "we are on a new line" are typed as said. A command counts when you say it on its own or after a
+  clear pause.
+- Voice keyboard: after a failed dictation, "Try again" sends the same recording again. It is kept in
+  memory only, until you dictate again, leave the field or close the keyboard, and never for passwords.
+- Custom words: a long list no longer turns dictation into repeated or missing words. Only the newest
+  words that fit in about 80 characters are sent; your whole list stays saved.
 - Speech that fails before the first sound is now reported to the app that asked for it. With the server
   down, a wrong key or a server error, the Speak button used to stay on Stop, Read with Parley kept saying
   "Getting the voice ready…" and other apps waited forever.
