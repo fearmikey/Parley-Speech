@@ -67,6 +67,8 @@ class VoiceImeService : InputMethodService() {
     private var cursor: CursorSpot? = null
     private var placeKnown = false
     private var phraseField: FieldState? = null
+    /** The screen was rotated (or resized) during the phrase, so places can't be compared. */
+    private var rotated = false
     /** The field restarted during a phrase; its text waits in [held] until it's clear which field this is. */
     private var checkingField = false
     private var held: Dictation.Outcome? = null
@@ -182,7 +184,7 @@ class VoiceImeService : InputMethodService() {
         box = field?.let { FieldBox(it.left, it.top, it.right, it.bottom) }
         placeKnown = true
         if (checkingField) finishFieldCheck()
-        else phraseField?.let { if (it.box == null && it.cursor == null) phraseField = it.copy(box = box, cursor = cursor) }
+        else if (!rotated) phraseField?.let { if (it.box == null && it.cursor == null) phraseField = it.copy(box = box, cursor = cursor) }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -205,6 +207,7 @@ class VoiceImeService : InputMethodService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         // Everything moves on the screen, so only the text can tell fields apart now.
         phraseField = phraseField?.copy(box = null, cursor = null)
+        rotated = true
         super.onConfigurationChanged(newConfig)
     }
 
@@ -222,7 +225,8 @@ class VoiceImeService : InputMethodService() {
         val before = ic?.getTextBeforeCursor(FIELD_CHARS, 0)
         val after = ic?.getTextAfterCursor(FIELD_CHARS, 0)
         val text = if (before == null || after == null) null else "$before$after"
-        return FieldState(currentInputEditorInfo?.packageName, currentInputEditorInfo?.fieldId ?: 0, text, box, cursor)
+        return FieldState(currentInputEditorInfo?.packageName, currentInputEditorInfo?.fieldId ?: 0, text,
+            box.takeUnless { rotated }, cursor.takeUnless { rotated })
     }
 
     private fun startFieldCheck() {
@@ -325,7 +329,7 @@ class VoiceImeService : InputMethodService() {
         if (dictation !== d) return
         if (checkingField) { held = outcome; return }
         val field = phraseField
-        if (!fieldChecked && outcome is Dictation.Outcome.Text && field != null && (jumping || !SameField.isSame(field, fieldState()))) {
+        if (!fieldChecked && outcome is Dictation.Outcome.Text && field != null && (jumping && !rotated || !SameField.isSame(field, fieldState()))) {
             // The user may have just tapped another field: give its restart a moment to arrive.
             held = outcome
             main.postDelayed(jumpTimeout, FIELD_CHECK_MS)
@@ -399,6 +403,7 @@ class VoiceImeService : InputMethodService() {
         partial = ""
         spoke = false
         phraseField = null
+        rotated = false
         checkingField = false
         held = null
         cancelAskedAt = null
