@@ -1,6 +1,7 @@
 package com.fearmikey.parley.net
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Pure JSON parsing for the server dialects (JVM-tested). */
@@ -59,15 +60,24 @@ object Parsers {
         }
     }
 
-    /** Transcription reply: JSON `{"text":..}` or plain text (response_format=text). */
+    /**
+     * Transcription reply: JSON `{"text":..}` or plain text (response_format=text). Anything else
+     * (a cut-off reply, a proxy's or login page) throws [ServerException] with a 2xx code, so it is
+     * never typed as if the user had said it.
+     */
     fun transcriptionText(body: String): String {
-        val t = body.trim()
+        val t = body.trim().removePrefix("\uFEFF").trimStart()
         if (t.startsWith("{")) {
-            val o = JSONObject(t)
-            return o.optString("text").trim()
+            val o = try { JSONObject(t) } catch (e: JSONException) { throw ServerException(200, "Incomplete JSON reply") }
+            if (!o.has("text")) throw ServerException(200, errorMessage(t)?.take(200) ?: "No text in the reply")
+            return if (o.isNull("text")) "" else o.optString("text").trim()
         }
+        if (MARKUP.containsMatchIn(t)) throw ServerException(200, "Web page instead of text")
         return t
     }
+
+    /** Start of an HTML or XML page. Not by Content-Type: small servers label plain text as HTML too. */
+    private val MARKUP = Regex("^<(!doctype|!--|\\?xml|/?[a-z][a-z0-9]*[\\s/>])", RegexOption.IGNORE_CASE)
 
     /** Best human-readable error from an error body (`{"detail":..}`, `{"error":{"message":..}}`). */
     fun errorMessage(body: String?): String? {

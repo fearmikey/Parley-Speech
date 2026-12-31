@@ -7,7 +7,28 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - Voice keyboard: when you move to another field before a phrase has been typed, the keyboard now says
-  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word.
+  the phrase wasn't typed and asks you to say it again. Before, it disappeared without a word. It now
+  also says so when you leave while still talking, or when you lock the phone.
+- A cut-off reply from the speech server no longer crashes the app, the keyboard and the voice box, and
+  a web page (a login or proxy page) is no longer typed as if you had said it. Both now say that the
+  address didn't answer like a speech server.
+- Dictation errors name the cause: a refused API key and a microphone that can't be used have their
+  own messages.
+- Web pages and other apps that keep several fields in one view: a phrase no longer lands in another
+  field you tapped while it was being transcribed.
+- Voice input box: turning the phone keeps the recording, its text and its status.
+- Short phrases: "thank you", "bye" and "you" are typed when you say them, and never for silence.
+  Words spoken the moment you tap the mic are no longer lost. Stopping in silence types nothing.
+- Voice keyboard: dictating into the middle of a sentence adds the missing space and leaves out the
+  extra period, and no space goes after an opening bracket or quote.
+- Voice keyboard: saying "period" or "question mark" by itself replaces the mark that is already there.
+- Voice keyboard: Delete removes a whole emoji, and works from a screen reader.
+- Voice keyboard: it says when "delete that" has nothing to delete and when it heard nothing. While the
+  server is working, tap the mic twice to cancel.
+- Voice keyboard: password fields don't start listening by themselves, and what you say there isn't
+  shown on the keyboard.
+- Voice keyboard: the status is right after turning the phone, screen readers announce it, the mic
+  button says what it does, and the key labels fit at large font sizes.
 - "Read with Parley" now shows in the text selection menu of more apps. Some apps still leave it out;
   there, use Share and pick Parley Speech.
 

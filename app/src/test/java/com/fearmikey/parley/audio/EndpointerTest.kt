@@ -1,6 +1,7 @@
 package com.fearmikey.parley.audio
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sin
@@ -43,6 +44,64 @@ class EndpointerTest {
         val e = Endpointer(noSpeechTimeoutMs = 3000)
         // steady fan noise well above the absolute minimum
         assertEquals(Endpointer.State.DONE_NO_SPEECH, e.feedMs(3100) { noise(3000) })
+    }
+
+    @Test fun speechFromTheFirstMomentCounts() {
+        // "No", a short phrase and a long one, all started before the noise floor was measured.
+        for (ms in listOf(200, 300, 800, 2500)) {
+            val e = Endpointer(silenceMs = 1200, noSpeechTimeoutMs = 8000)
+            e.feedMs(ms) { tone(4000) }
+            assertEquals("$ms", Endpointer.State.DONE_SPEECH, e.feedMs(1400) { noise(30) })
+            assertTrue(e.heardSpeech)
+            assertEquals(ms.toDouble(), e.speechMs, 40.0)
+        }
+    }
+
+    @Test fun speechThatStartsDuringCalibration() {
+        val e = Endpointer(silenceMs = 1200, noSpeechTimeoutMs = 8000)
+        e.feedMs(60) { noise(30) }
+        e.feedMs(600) { tone(2000) }
+        assertEquals(Endpointer.State.DONE_SPEECH, e.feedMs(1400) { noise(30) })
+    }
+
+    @Test fun earlySpeechThenStop() {
+        val e = Endpointer()
+        e.feedMs(40) { noise(30) }
+        e.feedMs(100) { noise(30) }
+        e.feedMs(700) { tone(4000) }
+        assertEquals(Endpointer.State.DONE_SPEECH, e.finish())
+    }
+
+    @Test fun theTapThatStartsListeningIsNotSpeech() {
+        val e = Endpointer(noSpeechTimeoutMs = 3000)
+        e.feedMs(100) { tone(8000) }
+        assertEquals(Endpointer.State.DONE_NO_SPEECH, e.feedMs(3000) { noise(30) })
+    }
+
+    @Test fun silenceIsNotSoftSpeech() {
+        for (amp in listOf(0, 3, 30, 300, 3000)) {
+            val e = Endpointer()
+            e.feedMs(5000) { noise(amp) }
+            assertEquals("$amp", Endpointer.State.DONE_NO_SPEECH, e.finish())
+            assertFalse("$amp", e.maybeSpeech)
+        }
+    }
+
+    @Test fun micStartingWithZerosIsNotSoftSpeech() {
+        val e = Endpointer()
+        e.feedMs(200) { ShortArray(320) }
+        e.feedMs(3000) { noise(30) }
+        e.finish()
+        assertFalse(e.maybeSpeech)
+    }
+
+    @Test fun softSpeechIsWorthSending() {
+        val e = Endpointer()
+        e.feedMs(600) { noise(20) }
+        e.feedMs(400) { tone(70) } // about 34 dB, under the detector's minimum
+        e.feedMs(400) { noise(20) }
+        assertEquals(Endpointer.State.DONE_NO_SPEECH, e.finish())
+        assertTrue(e.maybeSpeech)
     }
 
     @Test fun manualFinish() {

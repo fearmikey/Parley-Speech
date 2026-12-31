@@ -8,9 +8,11 @@ import kotlin.math.sqrt
  * Energy-based end-of-speech detection on 16-bit mono frames (pure, JVM-tested).
  *
  * The first [calibrationMs] estimate the noise floor; a frame counts as speech when it is
- * [speechMarginDb] above that floor (and above an absolute minimum). Listening ends after
- * [silenceMs] of quiet following speech, after [noSpeechTimeoutMs] with no speech at all, or at
- * [maxDurationMs].
+ * [speechMarginDb] above that floor (and above an absolute minimum). Someone who talks right away
+ * raises that first estimate to the level of their own voice, so when the sound then drops well
+ * below it, the quiet part becomes the floor and what came before is judged again. Listening ends
+ * after [silenceMs] of quiet following speech, after [noSpeechTimeoutMs] with no speech at all, or
+ * at [maxDurationMs].
  */
 class Endpointer(
     private val sampleRate: Int = 16_000,
@@ -31,10 +33,19 @@ class Endpointer(
     var heardSpeech = false
         private set
 
+    /** Total time at speech level so far: a click or thump stays far below a spoken word. */
+    var speechMs = 0.0
+        private set
+
     private var noiseDb = Double.NaN
     private var calibSum = 0.0
     private var calibFrames = 0
     private var speechRunMs = 0.0
+
+    /** Level of every frame so far, for judging the beginning again. */
+    private var levels = DoubleArray(512)
+    private var frames = 0
+
     /** Quiet time since the last speech frame while SPEAKING (for live text pacing). */
     var silenceRunMs = 0.0
         private set
@@ -50,12 +61,23 @@ class Endpointer(
         elapsedMs += frameMs
         val db = levelDb(samples, count)
         lastDb = db
+        if (frames == levels.size) levels = levels.copyOf(frames * 2)
+        levels[frames++] = db
 
         if (elapsedMs <= calibrationMs) {
             calibSum += db; calibFrames++
             return state
         }
         if (noiseDb.isNaN()) noiseDb = if (calibFrames > 0) calibSum / calibFrames else db
+        if (state == State.WAITING) {
+            val recent = recentDb()
+            if (recent <= noiseDb - speechMarginDb) {
+                // The "background" was louder than this: it may have been the user already talking.
+                noiseDb = recent
+                speechRunMs = 0.0
+                judgeAgain(recent)
+            }
+        }
         val threshold = max(noiseDb + speechMarginDb, minSpeechDb)
         val isSpeech = db >= threshold
 
@@ -63,7 +85,9 @@ class Endpointer(
             State.WAITING -> {
                 if (isSpeech) {
                     speechRunMs += frameMs
-                    if (speechRunMs >= speechStartMs) { state = State.SPEAKING; heardSpeech = true; silenceRunMs = 0.0 }
+                    if (speechRunMs >= speechStartMs) {
+                        state = State.SPEAKING; heardSpeech = true; silenceRunMs = 0.0; speechMs = speechRunMs
+                    }
                 } else {
                     speechRunMs = 0.0
                     // Slowly track a changing background while nobody talks.
@@ -72,6 +96,7 @@ class Endpointer(
                 }
             }
             State.SPEAKING -> {
+                if (isSpeech) speechMs += frameMs
                 silenceRunMs = if (isSpeech) 0.0 else silenceRunMs + frameMs
                 if (silenceRunMs >= silenceMs) state = State.DONE_SPEECH
             }
@@ -85,13 +110,65 @@ class Endpointer(
 
     /** Ends listening now (user pressed stop). */
     fun finish(): State {
+        // Talking from the first moment until stop leaves no quiet part to compare with sooner.
+        if (state == State.WAITING && frames > 0) judgeAgain(quietDb())
         if (state == State.WAITING || state == State.SPEAKING) {
             state = if (heardSpeech) State.DONE_SPEECH else State.DONE_NO_SPEECH
         }
         return state
     }
 
+    /**
+     * True when the recording holds something that could be a voice, even one too soft for
+     * [heardSpeech]: some stretch stands out from the quietest moments. Flat silence doesn't.
+     */
+    val maybeSpeech: Boolean
+        get() = heardSpeech || (frames > 0 && longestRunMs(quietDb() + SOFT_MARGIN_DB) >= SOFT_MIN_MS)
+
+    /** Looks for speech in everything heard so far, now that the floor is known to be [floor]. */
+    private fun judgeAgain(floor: Double) {
+        val threshold = max(floor + speechMarginDb, minSpeechDb)
+        // Longer than speechStartMs: the tap that started listening must not count as a word.
+        if (longestRunMs(threshold) < WORD_MIN_MS) return
+        val frameMs = elapsedMs / frames
+        val last = (frames - 1 downTo 0).first { levels[it] >= threshold }
+        state = State.SPEAKING
+        heardSpeech = true
+        speechMs = (0 until frames).count { levels[it] >= threshold } * frameMs
+        // The caller still adds the current frame's quiet time.
+        silenceRunMs = (frames - 2 - last).coerceAtLeast(0) * frameMs
+    }
+
+    private fun recentDb(): Double {
+        val n = minOf(RECENT_FRAMES, frames)
+        var sum = 0.0
+        for (i in frames - n until frames) sum += levels[i]
+        return sum / n
+    }
+
+    /** Level of the quieter moments (10th percentile; all-zero frames are a mic still starting). */
+    private fun quietDb(): Double {
+        val heard = levels.copyOf(frames).filter { it > 0.0 }.sorted()
+        return if (heard.isEmpty()) 0.0 else heard[heard.size / 10]
+    }
+
+    private fun longestRunMs(threshold: Double): Double {
+        var run = 0
+        var best = 0
+        for (i in 0 until frames) {
+            if (levels[i] > 0.0 && levels[i] >= threshold) run++ else run = 0
+            if (run > best) best = run
+        }
+        return best * elapsedMs / frames
+    }
+
     companion object {
+        /** Shortest sound that counts as a word (a tap or click is shorter). */
+        const val WORD_MIN_MS = 160.0
+        private const val RECENT_FRAMES = 3
+        private const val SOFT_MARGIN_DB = 6.0
+        private const val SOFT_MIN_MS = 100.0
+
         fun levelDb(samples: ShortArray, count: Int = samples.size): Double {
             if (count <= 0) return 0.0
             var sum = 0.0
