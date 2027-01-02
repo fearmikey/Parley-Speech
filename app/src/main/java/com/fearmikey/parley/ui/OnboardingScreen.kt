@@ -60,12 +60,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.fearmikey.parley.R
+import com.fearmikey.parley.net.KnownVoices
+import com.fearmikey.parley.tts.VoiceLocales
 
 const val GUIDE_WELCOME = 0
 const val GUIDE_SERVER = 1
-const val GUIDE_PERMISSIONS = 2
-const val GUIDE_EVERYWHERE = 3
-private const val GUIDE_STEPS = 4
+const val GUIDE_PHRASES = 2
+const val GUIDE_PERMISSIONS = 3
+const val GUIDE_EVERYWHERE = 4
+private const val GUIDE_STEPS = 5
 
 /** Increments every time the screen resumes, so system statuses are re-read after Settings. */
 @Composable
@@ -103,30 +106,32 @@ fun rememberPermissionAsk(permission: String, onGranted: () -> Unit = {}): Permi
     }
 }
 
-/** First-run setup guide: welcome, server, permissions, system integration. */
+/** First-run setup guide: welcome, server, navigation phrases, permissions, system integration. */
 @Composable
 fun OnboardingScreen(ui: SetupUi, vm: SetupViewModel, startStep: Int, onExit: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(startStep) }
     val finish = { vm.finishOnboarding(); onExit() }
     LaunchedEffect(step) { if (!ui.settings.onboarded) GuideStart.lastStep = step }
-    BackHandler(enabled = step > 0 || ui.settings.onboarded) { if (step > 0) step-- else onExit() }
+    val connected = ui.settings.voices.isNotEmpty() && ui.serverState.good
+    val back = { step = guideBack(step, ui.serverState.good) }
+    BackHandler(enabled = step > 0 || ui.settings.onboarded) { if (step > 0) back() else onExit() }
 
     Scaffold(bottomBar = {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (step > 0) TextButton(onClick = { step-- }) { Text(stringResource(R.string.back)) }
+            if (step > 0) TextButton(onClick = back) { Text(stringResource(R.string.back)) }
             else if (ui.settings.onboarded) TextButton(onClick = onExit) { Text(stringResource(R.string.close)) }
             Spacer(Modifier.weight(1f))
-            val connected = ui.settings.voices.isNotEmpty() && ui.serverState.good
             val label = when (step) {
                 GUIDE_WELCOME -> R.string.get_started
                 GUIDE_SERVER -> if (connected) R.string.next else R.string.skip_for_now
+                GUIDE_PHRASES -> if (ui.navPrefetch != null) R.string.next else R.string.guide_phrases_skip
                 GUIDE_EVERYWHERE -> R.string.done
                 else -> R.string.next
             }
-            Button(onClick = { if (step == GUIDE_STEPS - 1) finish() else step++ }) { Text(stringResource(label)) }
+            Button(onClick = { if (step == GUIDE_STEPS - 1) finish() else step = guideNext(step, ui.serverState.good) }) { Text(stringResource(label)) }
         }
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
@@ -144,6 +149,7 @@ fun OnboardingScreen(ui: SetupUi, vm: SetupViewModel, startStep: Int, onExit: ()
                         StepTitle(R.string.guide_server_title, R.string.guide_server_body)
                         ServerForm(ui, vm)
                     }
+                    GUIDE_PHRASES -> Phrases(ui, vm)
                     GUIDE_PERMISSIONS -> Permissions()
                     else -> Everywhere()
                 }
@@ -180,6 +186,32 @@ private fun Feature(icon: Int, text: Int) {
         IconBadge(icon)
         Spacer(Modifier.width(16.dp))
         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Asks whether to save the common navigation phrases now, with the voice they are saved in. */
+@Composable
+private fun Phrases(ui: SetupUi, vm: SetupViewModel) {
+    val s = ui.settings
+    StepTitle(R.string.guide_phrases_title, R.string.guide_phrases_body)
+    if (s.voices.isNotEmpty()) {
+        val running = ui.navPrefetch?.running == true
+        if (!running) {
+            val options = s.voices.map { it.id to "${KnownVoices.displayName(it.id)} · ${VoiceLocales.localeOf(it).displayName}" }
+            Picker(stringResource(R.string.voice), s.ttsVoice, options, vm::selectVoice)
+            val playing = ui.speakingVoice != null
+            TextButton(onClick = { if (playing) vm.stopSpeaking() else vm.preview(s.ttsVoice) }) {
+                Text(stringResource(if (playing) R.string.stop else R.string.preview_voice))
+            }
+            ui.ttsMessage?.let { Hint(it) }
+        }
+        Hint(stringResource(R.string.guide_phrases_voice_hint))
+    }
+    NavPhrasesDownload(ui, vm)
+    when (ui.navPrefetch?.running) {
+        true -> Hint(stringResource(R.string.guide_phrases_running))
+        null -> Hint(stringResource(R.string.guide_phrases_later))
+        false -> {}
     }
 }
 

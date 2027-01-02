@@ -24,6 +24,14 @@ object TextRoom {
     fun segmentsFit(totalPx: Int, count: Int, widestLabelPx: Int, padPx: Int) = count * (widestLabelPx + padPx) <= totalPx
 }
 
+/** The next guide page. Navigation phrases come from the server, so that page is left out until one answers. */
+fun guideNext(step: Int, serverGood: Boolean): Int =
+    if (step == GUIDE_SERVER && !serverGood) GUIDE_PERMISSIONS else step + 1
+
+/** The page before [step], with the same page left out. */
+fun guideBack(step: Int, serverGood: Boolean): Int =
+    if (step == GUIDE_PERMISSIONS && !serverGood) GUIDE_SERVER else step - 1
+
 /** Where an unfinished setup guide opens, so visiting Android's settings doesn't restart it. */
 object GuideStart {
     /** The page the user was on, for as long as the app's process lives. */
@@ -32,7 +40,7 @@ object GuideStart {
     fun step(last: Int?, urlTyped: Boolean, connected: Boolean, micAllowed: Boolean): Int = when {
         last != null -> last
         connected && micAllowed -> GUIDE_EVERYWHERE
-        connected -> GUIDE_PERMISSIONS
+        connected -> GUIDE_PHRASES
         urlTyped -> GUIDE_SERVER
         else -> GUIDE_WELCOME
     }
