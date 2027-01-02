@@ -184,7 +184,8 @@ texts over the framework limit (4000 chars) are queued in sentence-aligned chunk
 ### Phase 2: daily-driver polish
 - [x] Offline fallback: hand utterances to another installed engine (backup voice, user's choice in
       More voice options) when the server is unreachable and the phrase isn't cached
-- [x] Prefetch common navigation phrases for the selected voice ("Download navigation phrases", 92 prompts)
+- [x] Prefetch common navigation phrases for the selected voice ("Download navigation phrases", 92 prompts);
+      the setup guide offers it after the server page
 - [x] Split long texts into sentences and stream the first sentence early (one request ahead)
 - [x] Pronunciation fixes: built-in map abbreviations + user words (`tts/TextNormalizer`)
 - Health check / last-error indicator on the setup screen; quick server switch (home vs. tailnet)

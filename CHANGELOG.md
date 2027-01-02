@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Setup guide: once your server is connected, it asks whether to save common navigation phrases on the
+  phone. Pick the voice there first; the download goes on while you finish the setup.
+
 ## [0.2.1] - 2026-12-31
 
 ### Changed

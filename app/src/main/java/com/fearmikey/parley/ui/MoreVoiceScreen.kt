@@ -76,22 +76,29 @@ fun MoreVoiceScreen(ui: SetupUi, vm: SetupViewModel, onBack: () -> Unit, onOpenA
             // --- Navigation phrases -------------------------------------------------------------
             Section(stringResource(R.string.nav_phrases)) {
                 Hint(pluralStringResource(R.plurals.nav_phrases_summary, NavPhrases.ALL.size, NavPhrases.ALL.size))
-                val p = ui.navPrefetch
-                if (p != null && p.running) {
-                    LinearProgressIndicator(progress = { if (p.total == 0) 0f else p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Hint(stringResource(R.string.nav_phrases_progress, p.done, p.total), Modifier.weight(1f))
-                        TextButton(onClick = vm::cancelNavPhrases) { Text(stringResource(R.string.cancel)) }
-                    }
-                } else {
-                    if (!s.cacheEnabled) Hint(stringResource(R.string.nav_phrases_needs_cache))
-                    FilledTonalButton(onClick = vm::downloadNavPhrases, enabled = s.isConfigured && s.cacheEnabled) {
-                        Text(stringResource(R.string.nav_phrases_download))
-                    }
-                    p?.message?.let { Hint(it) }
-                }
+                NavPhrasesDownload(ui, vm)
             }
             Spacer(Modifier.height(8.dp).width(8.dp))
         }
+    }
+}
+
+/** The download button, its progress and its result: used here and in the setup guide. */
+@Composable
+fun NavPhrasesDownload(ui: SetupUi, vm: SetupViewModel) {
+    val s = ui.settings
+    val p = ui.navPrefetch
+    if (p != null && p.running) {
+        LinearProgressIndicator(progress = { if (p.total == 0) 0f else p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Hint(stringResource(R.string.nav_phrases_progress, p.done, p.total), Modifier.weight(1f))
+            TextButton(onClick = vm::cancelNavPhrases) { Text(stringResource(R.string.cancel)) }
+        }
+    } else {
+        if (!s.cacheEnabled) Hint(stringResource(R.string.nav_phrases_needs_cache))
+        FilledTonalButton(onClick = vm::downloadNavPhrases, enabled = s.isConfigured && s.cacheEnabled) {
+            Text(stringResource(R.string.nav_phrases_download))
+        }
+        p?.message?.let { Hint(it) }
     }
 }

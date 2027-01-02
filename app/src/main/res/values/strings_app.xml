@@ -218,6 +218,12 @@
     <string name="skip_for_now">Skip for now</string>
     <string name="guide_server_title">Connect your speech server</string>
     <string name="guide_server_body">Speech runs on a server you choose, such as Speaches or Open WebUI. If someone set it up for you, ask them for its type, address and key.</string>
+    <string name="guide_phrases_title">Save navigation phrases?</string>
+    <string name="guide_phrases_body">Parley Speech can save common English directions, like \u201cIn 500 feet, turn left\u201d, on this phone now. They then play instantly in your maps app and work without the server.</string>
+    <string name="guide_phrases_voice_hint">Phrases are saved for one voice. If you change the voice or speed later, save them again.</string>
+    <string name="guide_phrases_running">You can go on with the setup while they download.</string>
+    <string name="guide_phrases_later">You can also do this later under More voice options.</string>
+    <string name="guide_phrases_skip">Not now</string>
     <string name="guide_permissions_title">Allow access</string>
     <string name="guide_permissions_body">Parley Speech only listens while you\'re dictating.</string>
     <string name="guide_everywhere_title">Use Parley Speech everywhere</string>

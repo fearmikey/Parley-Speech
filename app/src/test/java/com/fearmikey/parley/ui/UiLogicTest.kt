@@ -47,8 +47,26 @@ class UiLogicTest {
     @Test fun `without a remembered page the guide goes on from what is done`() {
         assertEquals(GUIDE_WELCOME, GuideStart.step(null, urlTyped = false, connected = false, micAllowed = false))
         assertEquals(GUIDE_SERVER, GuideStart.step(null, urlTyped = true, connected = false, micAllowed = false))
-        assertEquals(GUIDE_PERMISSIONS, GuideStart.step(null, urlTyped = true, connected = true, micAllowed = false))
+        assertEquals(GUIDE_PHRASES, GuideStart.step(null, urlTyped = true, connected = true, micAllowed = false))
         assertEquals(GUIDE_EVERYWHERE, GuideStart.step(null, urlTyped = true, connected = true, micAllowed = true))
+    }
+
+    @Test fun `the guide offers navigation phrases only when the server answers`() {
+        assertEquals(GUIDE_PHRASES, guideNext(GUIDE_SERVER, serverGood = true))
+        assertEquals(GUIDE_PERMISSIONS, guideNext(GUIDE_SERVER, serverGood = false))
+        assertEquals(GUIDE_PHRASES, guideBack(GUIDE_PERMISSIONS, serverGood = true))
+        assertEquals(GUIDE_SERVER, guideBack(GUIDE_PERMISSIONS, serverGood = false))
+    }
+
+    @Test fun `the other guide pages follow each other`() {
+        for (good in listOf(true, false)) {
+            assertEquals(GUIDE_SERVER, guideNext(GUIDE_WELCOME, good))
+            assertEquals(GUIDE_PERMISSIONS, guideNext(GUIDE_PHRASES, good))
+            assertEquals(GUIDE_EVERYWHERE, guideNext(GUIDE_PERMISSIONS, good))
+            assertEquals(GUIDE_PERMISSIONS, guideBack(GUIDE_EVERYWHERE, good))
+            assertEquals(GUIDE_SERVER, guideBack(GUIDE_PHRASES, good))
+            assertEquals(GUIDE_WELCOME, guideBack(GUIDE_SERVER, good))
+        }
     }
 
     @Test fun `an address keeps its port`() {

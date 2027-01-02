@@ -108,8 +108,8 @@ with Kokoro voices and faster-whisper), not to Google.
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/speaches-ai/Kokoro-82M-v1.0-ONNX
    curl -X POST -H "Authorization: Bearer choose-a-key" http://SERVER:8000/v1/models/Systran/faster-distil-whisper-small.en
    ```
-2. Open Parley Speech. The setup guide walks you through connecting the server, allowing the microphone and
-   turning Parley Speech on in Android's settings (text-to-speech engine and voice typing keyboard).
+2. Open Parley Speech. The setup guide walks you through connecting the server, saving common navigation
+   phrases if you want them, allowing the microphone and turning Parley Speech on in Android's settings (text-to-speech engine and voice typing keyboard).
    Making Parley Speech the system speech recognizer is optional; most phones have no setting for it, so run
    once from a computer: `adb shell settings put secure voice_recognition_service com.fearmikey.parley/com.fearmikey.parley.stt.ParleyRecognitionService`
 3. On the home screen, pick a voice (tap play to hear each one), try a sentence and test the microphone.
